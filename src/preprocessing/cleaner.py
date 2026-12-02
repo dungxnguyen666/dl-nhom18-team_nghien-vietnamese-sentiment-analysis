@@ -1,11 +1,25 @@
+import json
 import re
 import unicodedata
+from pathlib import Path
 from typing import Dict, Optional
 
 try:
     from pyvi import ViTokenizer
 except ImportError:
     ViTokenizer = None
+
+_DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
+
+
+def _load_json_dict(filename: str, fallback: Dict[str, str]) -> Dict[str, str]:
+    path = _DATA_DIR / filename
+    if path.is_file():
+        with path.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            return data
+    return fallback
 
 
 class VietnameseTextCleaner:
@@ -38,14 +52,21 @@ class VietnameseTextCleaner:
 
     def __init__(self, teencode_dict=None, emoji_dict=None, use_word_segmentation=True,
                 lowercase=True, normalize_teencode=True, normalize_emoji=True,
-                keep_punctuation=False):
+                keep_punctuation=False, use_json_dicts=False):
         if use_word_segmentation and ViTokenizer is None:
             raise ImportError("Cần cài pyvi (pip install pyvi) hoặc đặt use_word_segmentation=False.")
 
-        tc = self.DEFAULT_TEENCODE_DICT if teencode_dict is None else teencode_dict
+        if teencode_dict is None:
+            tc = _load_json_dict("teencode_dict.json", self.DEFAULT_TEENCODE_DICT) if use_json_dicts else self.DEFAULT_TEENCODE_DICT
+        else:
+            tc = teencode_dict
         self.teencode_dict = {k.lower(): v for k, v in tc.items()}
 
-        self.emoji_dict = self.DEFAULT_EMOJI_DICT if emoji_dict is None else emoji_dict
+        if emoji_dict is None:
+            em = _load_json_dict("emoji_dict.json", self.DEFAULT_EMOJI_DICT) if use_json_dicts else self.DEFAULT_EMOJI_DICT
+        else:
+            em = emoji_dict
+        self.emoji_dict = {k: f" {v.strip()} " for k, v in em.items()}
         self._emoji_lookup = {k.lower(): v for k, v in self.emoji_dict.items()}
         keys = sorted(self.emoji_dict, key=len, reverse=True)  # ":))" trước ":)"
         self._emoji_re = (
@@ -113,6 +134,20 @@ class VietnameseTextCleaner:
             text = self.remove_diacritics(text)
 
         return re.sub(r"\s+", " ", text).strip()
+
+
+_KEEP_PUNCT_CLEANER: Optional[VietnameseTextCleaner] = None
+
+
+def clean_word_keep_punct(text: str) -> str:
+    """Tiền xử lý chuẩn cho PhoBERT/ABSA (khớp cột `clean_word_keep_punct`)."""
+    global _KEEP_PUNCT_CLEANER
+    if _KEEP_PUNCT_CLEANER is None:
+        _KEEP_PUNCT_CLEANER = VietnameseTextCleaner(
+            lowercase=False, keep_punctuation=True, use_word_segmentation=True
+        )
+    return _KEEP_PUNCT_CLEANER.clean(text)
+
 
 if __name__ == "__main__":
     cleaner = VietnameseTextCleaner()

@@ -21,4 +21,4 @@ runs/
 *.vec
 *.onnx
 .DS_Store
-
+.gradio
