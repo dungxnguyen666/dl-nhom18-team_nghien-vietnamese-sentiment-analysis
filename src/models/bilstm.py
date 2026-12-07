@@ -13,6 +13,7 @@ val_macro_f1, set_seed(42). Kết quả test: logs/bilstm[_tag]_test_preds.csv v
 """
 import hashlib
 import json
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -23,9 +24,9 @@ import yaml
 from torch import nn
 from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 from torch.utils.data import DataLoader, Dataset
+from tqdm.auto import tqdm
 
-from src.models.phobert import build_parser, fit, get_device, init_wandb, load_cfg, make_eval_fn, \
-    predict_probs, run_name
+from src.models.phobert import build_parser, get_device, init_wandb, load_cfg, run_name
 from src.utils.sentiment_utils import balanced_class_weights, cls_metrics, preds_dataframe, set_seed
 
 PAD, UNK = "<pad>", "<unk>"
@@ -34,8 +35,8 @@ DEFAULTS = dict(
     text_col="clean_word_nopunct", label_col="label", raw_col="raw_text",
     embedding_dim=300, hidden_dim=128, num_layers=2, dropout=0.3, bidirectional=True,
     freeze_embeddings=False, pooling="attention", vocab_size=15000, min_freq=1,
-    max_length=100, batch_size=32, lr=1e-3, weight_decay=0.0, warmup_ratio=0.0, epochs=15,
-    patience=3, max_grad_norm=5.0, seed=42, fp16=False, num_workers=0,
+    max_length=100, batch_size=32, lr=1e-3, weight_decay=0.0, epochs=15,
+    patience=3, max_grad_norm=5.0, seed=42, num_workers=0,
     pretrained=True, emb_path=None,
     train_path="data/processed/train.csv", val_path="data/processed/val.csv",
     test_path="data/processed/test.csv", ckpt_dir="models/checkpoints", log_dir="logs", tag="",
@@ -99,21 +100,37 @@ def load_pretrained_embeddings(vocab, path, dim=300, seed=42, cache_dir=None):
         print(f"Nạp embedding từ cache: {cache}")
         return z["matrix"], json.loads(str(z["stats"]))
 
-    needed = set(vocab.itos[2:])
-    needed |= {s for w in vocab.itos[2:] if "_" in w for s in w.split("_")}
+    if not path.exists():
+        raise FileNotFoundError(f"Không thấy {path}. Tải PhoW2V vào data/embeddings/ "
+                                f"hoặc chạy với --no-pretrained.")
+    needed = {w.encode("utf-8") for w in vocab.itos[2:]}
+    needed |= {s.encode("utf-8") for w in vocab.itos[2:] if "_" in w for s in w.split("_")}
     found = {}
-    print(f"Đang quét {path} (chỉ lấy {len(needed)} token cần thiết, có thể mất vài phút)...")
-    with path.open("r", encoding="utf-8", errors="ignore") as f:
-        header = f.readline().split()
+    print(f"Quét {path.name} một lần để tạo cache (chỉ lấy {len(needed)} token cần thiết)...")
+    # Đọc nhị phân + chỉ giải mã dòng cần thiết: nhanh hơn nhiều so với đọc text cả file
+    with path.open("rb") as f, tqdm(total=path.stat().st_size, unit="B", unit_scale=True,
+                                    desc="Quét PhoW2V") as bar:
+        head = f.readline()
+        bar.update(len(head))
+        header = head.split()
         file_dim = int(header[1]) if len(header) == 2 else len(header) - 1
         if file_dim != dim:
             raise ValueError(f"File có {file_dim} chiều nhưng embedding_dim={dim}")
+        chunk = 0
         for line in f:
-            word, _, rest = line.rstrip().partition(" ")
+            chunk += len(line)
+            if chunk >= 1 << 24:            # cập nhật thanh tiến trình mỗi ~16 MB
+                bar.update(chunk)
+                chunk = 0
+            word, _, rest = line.rstrip().partition(b" ")
             if word in needed and word not in found:
-                vec = np.asarray(rest.split(" "), dtype=np.float32)
+                vec = np.asarray(rest.split(b" "), dtype=np.float32)
                 if vec.shape[0] == dim:
                     found[word] = vec
+            if len(found) == len(needed):   # đã đủ hết token cần -> dừng sớm
+                break
+        bar.update(chunk)
+    found = {k.decode("utf-8"): v for k, v in found.items()}
 
     rng = np.random.default_rng(seed)
     matrix = rng.normal(0, 0.1, (len(vocab), dim)).astype(np.float32)
@@ -246,7 +263,78 @@ def default_emb_path(text_col, config_path="configs/config.yaml"):
 
 
 # --------------------------------------------------------------------------------------------
-# Bước 5-6: Quy trình đầy đủ: huấn luyện -> đánh giá Test -> xuất log
+# Bước 5: Huấn luyện (Adam, cắt gradient, early stopping theo val_macro_f1) có thanh tiến trình
+# --------------------------------------------------------------------------------------------
+@torch.no_grad()
+def predict_probs(model, loader, device, desc="Dự đoán"):
+    """Trả (xác suất softmax [n, 3], nhãn thật [n])."""
+    model.eval()
+    probs, ys = [], []
+    for batch in tqdm(loader, desc=desc, leave=False):
+        logits = model(batch["input_ids"].to(device), batch["attention_mask"].to(device))
+        probs.append(torch.softmax(logits.float(), dim=-1).cpu().numpy())
+        ys.append(batch["labels"].numpy())
+    return np.concatenate(probs), np.concatenate(ys)
+
+
+def evaluate(model, loader, device, desc="Đánh giá Val"):
+    probs, y = predict_probs(model, loader, device, desc)
+    m = cls_metrics(y, probs.argmax(1))
+    m["nll"] = float(-np.log(probs[np.arange(len(y)), y] + 1e-12).mean())
+    return m
+
+
+def train_model(model, train_dl, val_dl, loss_fn, cfg, ckpt_path, device, run=None):
+    """Mỗi epoch: train (thanh tiến trình theo batch) -> đánh giá Val -> lưu checkpoint nếu tốt hơn.
+
+    Trả (epoch_tốt_nhất, metrics_val_tốt_nhất, lịch_sử).
+    """
+    params = [p for p in model.parameters() if p.requires_grad]
+    opt = torch.optim.Adam(params, lr=cfg["lr"], weight_decay=cfg["weight_decay"])
+    best, best_epoch, bad, best_metrics, history = -1.0, 0, 0, {}, []
+    epoch_bar = tqdm(range(1, cfg["epochs"] + 1), desc="Tổng tiến độ", unit="epoch")
+    for epoch in epoch_bar:
+        model.train()
+        t0, run_loss, n = time.time(), 0.0, 0
+        bar = tqdm(train_dl, desc=f"Epoch {epoch}/{cfg['epochs']}", unit="batch", leave=False)
+        for batch in bar:
+            batch = {k: v.to(device) for k, v in batch.items()}
+            opt.zero_grad(set_to_none=True)
+            loss = loss_fn(model(batch["input_ids"], batch["attention_mask"]), batch["labels"])
+            loss.backward()
+            nn.utils.clip_grad_norm_(params, cfg["max_grad_norm"])
+            opt.step()
+            run_loss, n = run_loss + loss.item(), n + 1
+            bar.set_postfix(loss=f"{run_loss / n:.4f}")
+
+        metrics = evaluate(model, val_dl, device)
+        row = {"epoch": epoch, "train_loss": run_loss / n, "epoch_sec": time.time() - t0,
+               **{f"val_{k}": v for k, v in metrics.items()}}
+        history.append(row)
+        if run is not None:
+            run.log(row, step=epoch)
+
+        score = metrics[cfg["monitor"]]
+        improved = score > best + 1e-6
+        if improved:
+            best, best_epoch, bad, best_metrics = score, epoch, 0, metrics
+            torch.save({"state_dict": model.state_dict(), "cfg": cfg}, ckpt_path)
+        else:
+            bad += 1
+        tqdm.write(f"Epoch {epoch:>2} | loss {row['train_loss']:.4f} | val acc {metrics['accuracy']:.4f} "
+                   f"| val macro-F1 {metrics['macro_f1']:.4f} | {row['epoch_sec']:.0f}s"
+                   + ("  ✔ lưu checkpoint" if improved else f"  (không cải thiện {bad}/{cfg['patience']})"))
+        epoch_bar.set_postfix(best_f1=f"{best:.4f}", best_epoch=best_epoch)
+        if bad >= cfg["patience"]:
+            tqdm.write(f"⏹ Early stopping ở epoch {epoch} (tốt nhất: epoch {best_epoch}, "
+                       f"{cfg['monitor']}={best:.4f})")
+            break
+    epoch_bar.close()
+    return best_epoch, best_metrics, history
+
+
+# --------------------------------------------------------------------------------------------
+# Bước 6: Quy trình đầy đủ: huấn luyện -> đánh giá Test -> xuất log
 # --------------------------------------------------------------------------------------------
 def run(cfg, config_path="configs/config.yaml"):
     set_seed(cfg["seed"])
@@ -279,12 +367,11 @@ def run(cfg, config_path="configs/config.yaml"):
     ckpt = Path(cfg["ckpt_dir"]) / f"{name}.pt"
     ckpt.parent.mkdir(parents=True, exist_ok=True)
     vocab.save(ckpt.with_suffix(".vocab.json"))
-    best_epoch, val_metrics, history = fit(model, train_dl, val_dl, loss_fn, make_eval_fn(device), cfg,
-                                           ckpt, wb)
+    best_epoch, val_metrics, history = train_model(model, train_dl, val_dl, loss_fn, cfg, ckpt, device, wb)
 
     # Đánh giá trên Test bằng trọng số tốt nhất theo Val
     model.load_state_dict(torch.load(ckpt, map_location=device, weights_only=False)["state_dict"])
-    probs, y = predict_probs(model, test_dl, device)
+    probs, y = predict_probs(model, test_dl, device, desc="Đánh giá Test")
     test_metrics = cls_metrics(y, probs.argmax(1))
     print(f"[{name}] TEST:", {k: round(v, 4) for k, v in test_metrics.items()})
 
@@ -339,7 +426,16 @@ def main():
     p.add_argument("--no-pretrained", dest="pretrained", action="store_false", default=None)
     args = vars(p.parse_args())
     path = args.pop("config")
-    run(load_cfg(args, "bilstm", DEFAULTS, path), path)
+    cfg = load_cfg(args, "bilstm", DEFAULTS, path)
+    # models.bilstm.{epochs, early_stopping_patience} trong config.yaml ưu tiên hơn training.* chung
+    # (BiLSTM cần nhiều epoch hơn PhoBERT); tham số dòng lệnh vẫn ưu tiên cao nhất.
+    if Path(path).exists():
+        y = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+        sec = (y.get("models", {}) or {}).get("bilstm", {}) or {}
+        for key, dst in (("epochs", "epochs"), ("early_stopping_patience", "patience")):
+            if key in sec and args.get(dst) is None:
+                cfg[dst] = sec[key]
+    run(cfg, path)
 
 
 if __name__ == "__main__":
