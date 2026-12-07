@@ -1,16 +1,3 @@
-"""Tái tạo toàn bộ bảng kết quả trong báo cáo ACL từ các file trong logs/.
-
-Nguồn dữ liệu (ưu tiên theo thứ tự):
-  1. logs/<run>_test_preds.csv  -> tính lại Accuracy, Macro-P/R/F1 và F1 từng lớp
-  2. logs/<run>_metrics.json    -> dùng mục "test" nếu không có file CSV (vd. file của thành viên khác)
-
-Các lần chạy nhiều seed (<run>_s42, <run>_s43, ...) được gộp thành "trung bình ± độ lệch chuẩn".
-Lần chạy không có hậu tố seed được coi là seed trong cfg của nó (mặc định 42) và không bị đếm trùng.
-
-    python evaluate.py                  # in các bảng
-    python evaluate.py --latex          # in thêm bảng LaTeX (booktabs) để dán vào báo cáo ACL
-    python evaluate.py --all            # in thêm bảng chi tiết mọi lần chạy
-"""
 import argparse
 import glob
 import json
@@ -26,24 +13,23 @@ from src.utils.sentiment_utils import cls_metrics
 METRICS = ["accuracy", "macro_precision", "macro_recall", "macro_f1"]
 CLASS_F1 = ["f1_neg", "f1_neu", "f1_pos"]
 
-# Tên lần chạy -> tên hiển thị trong báo cáo
 MAIN_TABLE = [
     ("baseline_tfidf_word", "TF-IDF + Logistic Regression"),
     ("bilstm", "BiLSTM + PhoW2V (attention)"),
     ("phobert", "PhoBERT-base-v2"),
 ]
-ABLATION_SEGMENTATION = [  # Ablation 1 (TV2): tách từ vs. âm tiết
+ABLATION_SEGMENTATION = [
     ("TF-IDF + LR", "baseline_tfidf_word", "baseline_tfidf_syllable"),
     ("BiLSTM + PhoW2V", "bilstm", "bilstm_syllable"),
     ("PhoBERT", "phobert_word_nopunct", "phobert_syllable"),
 ]
-ABLATION_ACCENT = [  # Ablation 2 (TV1): có dấu vs. không dấu
+ABLATION_ACCENT = [
     ("TF-IDF + LR", "baseline_tfidf_word", "baseline_tfidf_no_accent"),
     ("BiLSTM + PhoW2V", "bilstm", "bilstm_noaccent"),
     ("PhoBERT", "phobert", "phobert_noaccent"),
 ]
 BILSTM_VARIANTS = [
-    ("bilstm", "PhoW2V, attention pooling (chính)"),
+    ("bilstm", "PhoW2V, attention pooling"),
     ("bilstm_pool_mean", "PhoW2V, mean pooling"),
     ("bilstm_pool_max", "PhoW2V, max pooling"),
     ("bilstm_pool_last", "PhoW2V, last hidden state"),
@@ -52,9 +38,6 @@ BILSTM_VARIANTS = [
 ]
 
 
-# --------------------------------------------------------------------------------------------
-# Đọc kết quả
-# --------------------------------------------------------------------------------------------
 def split_seed(name, default_seed):
     m = re.fullmatch(r"(.+)_s(\d+)", name)
     if m:
@@ -82,7 +65,6 @@ def metrics_from_csv(path):
 
 
 def collect_runs(log_dir="logs"):
-    """Trả DataFrame: mỗi dòng là một lần chạy (run, base, seed, các độ đo)."""
     runs = {}
     for f in glob.glob(str(Path(log_dir) / "*_test_preds.csv")):
         name = Path(f).name[: -len("_test_preds.csv")]
@@ -92,7 +74,7 @@ def collect_runs(log_dir="logs"):
         if name in runs:
             continue
         test = json.loads(Path(f).read_text(encoding="utf-8")).get("test")
-        if isinstance(test, dict) and all(k in test for k in METRICS):  # bỏ qua ABSA (độ đo khác)
+        if isinstance(test, dict) and all(k in test for k in METRICS):
             runs[name] = {k: float(test[k]) for k in METRICS}
     rows = []
     for name, m in runs.items():
@@ -101,14 +83,12 @@ def collect_runs(log_dir="logs"):
     df = pd.DataFrame(rows)
     if df.empty:
         return df
-    # Cùng (base, seed) xuất hiện 2 lần (vd. 'bilstm' và 'bilstm_s42') -> giữ bản có hậu tố seed
     df["has_suffix"] = df["run"] != df["base"]
     df = df.sort_values("has_suffix").drop_duplicates(["base", "seed"], keep="last")
     return df.drop(columns="has_suffix").sort_values(["base", "seed"]).reset_index(drop=True)
 
 
 def aggregate(df):
-    """Gộp theo 'base': trung bình, độ lệch chuẩn và số seed."""
     cols = [c for c in METRICS + CLASS_F1 if c in df]
     g = df.groupby("base")[cols]
     out = g.mean().add_suffix("_mean").join(g.std(ddof=1).fillna(0.0).add_suffix("_std"))
@@ -116,9 +96,6 @@ def aggregate(df):
     return out
 
 
-# --------------------------------------------------------------------------------------------
-# Định dạng bảng
-# --------------------------------------------------------------------------------------------
 def fmt(agg, base, metric, pct=True):
     if base not in agg.index or pd.isna(agg.loc[base].get(f"{metric}_mean", np.nan)):
         return "–"
@@ -167,10 +144,10 @@ def to_latex(df, caption, label):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(description="Build result tables from logs/")
     p.add_argument("--log-dir", default="logs")
-    p.add_argument("--latex", action="store_true", help="in thêm bảng LaTeX")
-    p.add_argument("--all", action="store_true", help="in bảng chi tiết từng lần chạy")
+    p.add_argument("--latex", action="store_true")
+    p.add_argument("--all", action="store_true")
     args = p.parse_args()
 
     df = collect_runs(args.log_dir)
@@ -201,7 +178,7 @@ def main():
 
     out = Path(args.log_dir) / "results_summary.csv"
     agg.round(4).to_csv(out, encoding="utf-8-sig")
-    print(f"\n💾 Đã lưu bảng tổng hợp -> {out}  (± = độ lệch chuẩn qua các seed; ΔF1 = cột 2 − cột 1)")
+    print(f"\nĐã lưu bảng tổng hợp: {out}")
 
 
 if __name__ == "__main__":

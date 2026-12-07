@@ -37,8 +37,8 @@ models:
     lr: 1.0e-3
     max_length: 100
     vocab_size: 15000
-    pooling: "attention"          # attention | mean | max | last
-    epochs: 15                    # BiLSTM hội tụ chậm hơn PhoBERT nên ghi đè training.epochs
+    pooling: "attention"
+    epochs: 15
     early_stopping_patience: 3
 
   phobert:

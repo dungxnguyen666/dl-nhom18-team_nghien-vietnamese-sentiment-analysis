@@ -1,0 +1,46 @@
+{
+ "name": "phobert_syllable",
+ "best_epoch": 3,
+ "val": {
+  "accuracy": 0.9463044851547694,
+  "macro_precision": 0.8766905253109095,
+  "macro_recall": 0.8509924632692744,
+  "macro_f1": 0.8628653333182904,
+  "val_nll": 0.21629565954208374
+ },
+ "test": {
+  "accuracy": 0.9279848389134555,
+  "macro_precision": 0.8306232470334268,
+  "macro_recall": 0.8127121833750356,
+  "macro_f1": 0.8210439211791769
+ },
+ "cfg": {
+  "model_name": "vinai/phobert-base-v2",
+  "text_col": "clean_syllable",
+  "label_col": "label",
+  "raw_col": "raw_text",
+  "max_length": 128,
+  "batch_size": 32,
+  "lr": 2e-05,
+  "weight_decay": 0.01,
+  "warmup_ratio": 0.1,
+  "epochs": 5,
+  "patience": 2,
+  "dropout": 0.1,
+  "max_grad_norm": 1.0,
+  "seed": 42,
+  "fp16": true,
+  "num_workers": 0,
+  "train_path": "data/processed/train.csv",
+  "val_path": "data/processed/val.csv",
+  "test_path": "data/processed/test.csv",
+  "ckpt_dir": "models/checkpoints",
+  "log_dir": "logs",
+  "tag": "syllable",
+  "monitor": "macro_f1",
+  "wandb": false,
+  "wandb_project": "dl-nhom18-topic6-sentiment",
+  "device": "cuda"
+ },
+ "note": "Dựng lại từ output notebook 03_bilstm_colab.ipynb (Colab T4, 2026-12-08); test_preds.csv không có cột xác suất."
+}
