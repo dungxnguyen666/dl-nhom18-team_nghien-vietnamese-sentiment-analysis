@@ -23,10 +23,12 @@ ABLATION_SEGMENTATION = [
     ("BiLSTM + PhoW2V", "bilstm", "bilstm_syllable"),
     ("PhoBERT", "phobert_word_nopunct", "phobert_syllable"),
 ]
+# clean_no_accent = bỏ dấu(clean_word_nopunct), nên mốc "Có dấu" của PhoBERT phải là bản word_nopunct
+# (không phải `phobert` dùng clean_word_keep_punct) để ΔF1 chỉ phản ánh việc bỏ dấu.
 ABLATION_ACCENT = [
     ("TF-IDF + LR", "baseline_tfidf_word", "baseline_tfidf_no_accent"),
     ("BiLSTM + PhoW2V", "bilstm", "bilstm_noaccent"),
-    ("PhoBERT", "phobert", "phobert_noaccent"),
+    ("PhoBERT", "phobert_word_nopunct", "phobert_noaccent"),
 ]
 BILSTM_VARIANTS = [
     ("bilstm", "PhoW2V, attention pooling"),
