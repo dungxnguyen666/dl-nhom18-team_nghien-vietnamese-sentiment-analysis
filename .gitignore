@@ -22,3 +22,4 @@ runs/
 *.onnx
 .DS_Store
 .gradio
+*.zip
