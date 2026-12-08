@@ -1,0 +1,46 @@
+{
+ "name": "phobert_word_nopunct",
+ "best_epoch": 4,
+ "val": {
+  "accuracy": 0.9589387239418825,
+  "macro_precision": 0.9060124283827676,
+  "macro_recall": 0.8684005834031812,
+  "macro_f1": 0.8852487876284106,
+  "val_nll": 0.18714477121829987
+ },
+ "test": {
+  "accuracy": 0.9374605180037903,
+  "macro_precision": 0.8618090937354329,
+  "macro_recall": 0.8036782744575083,
+  "macro_f1": 0.8265881885889494
+ },
+ "cfg": {
+  "model_name": "vinai/phobert-base-v2",
+  "text_col": "clean_word_nopunct",
+  "label_col": "label",
+  "raw_col": "raw_text",
+  "max_length": 128,
+  "batch_size": 32,
+  "lr": 2e-05,
+  "weight_decay": 0.01,
+  "warmup_ratio": 0.1,
+  "epochs": 5,
+  "patience": 2,
+  "dropout": 0.1,
+  "max_grad_norm": 1.0,
+  "seed": 42,
+  "fp16": true,
+  "num_workers": 0,
+  "train_path": "data/processed/train.csv",
+  "val_path": "data/processed/val.csv",
+  "test_path": "data/processed/test.csv",
+  "ckpt_dir": "models/checkpoints",
+  "log_dir": "logs",
+  "tag": "word_nopunct",
+  "monitor": "macro_f1",
+  "wandb": false,
+  "wandb_project": "dl-nhom18-topic6-sentiment",
+  "device": "cuda"
+ },
+ "note": "Dựng lại từ output notebook 03_bilstm_colab.ipynb (Colab T4, 2026-12-08); test_preds.csv không có cột xác suất."
+}

@@ -1,0 +1,151 @@
+{
+ "name": "bilstm_syllable_s44",
+ "best_epoch": 6,
+ "val": {
+  "accuracy": 0.897662665824384,
+  "macro_precision": 0.7519870574907522,
+  "macro_recall": 0.809981858663318,
+  "macro_f1": 0.7719851922310181,
+  "nll": 0.31630459427833557
+ },
+ "test": {
+  "accuracy": 0.8878711307643714,
+  "macro_precision": 0.7512781401664235,
+  "macro_recall": 0.7715541532332312,
+  "macro_f1": 0.759542918110002
+ },
+ "embedding": {
+  "vocab": 2479,
+  "exact": 2149,
+  "composed": 3,
+  "oov": 327,
+  "coverage": 0.8681
+ },
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 0.6512183338070715,
+   "epoch_sec": 47.82539391517639,
+   "val_accuracy": 0.8515476942514214,
+   "val_macro_precision": 0.7124657550914257,
+   "val_macro_recall": 0.811209129443134,
+   "val_macro_f1": 0.7276128175516647,
+   "val_nll": 0.4259932339191437
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.4318139553278185,
+   "epoch_sec": 48.30276918411255,
+   "val_accuracy": 0.8704990524320909,
+   "val_macro_precision": 0.7226880345481685,
+   "val_macro_recall": 0.8047910507834728,
+   "val_macro_f1": 0.7397650510921511,
+   "val_nll": 0.35712510347366333
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.35173951185115887,
+   "epoch_sec": 49.64410734176636,
+   "val_accuracy": 0.8540745420088439,
+   "val_macro_precision": 0.7146663687472231,
+   "val_macro_recall": 0.813493501684294,
+   "val_macro_f1": 0.7225788849382907,
+   "val_nll": 0.40280357003211975
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.29277441917018515,
+   "epoch_sec": 48.84774374961853,
+   "val_accuracy": 0.8768161718256475,
+   "val_macro_precision": 0.7294989051922611,
+   "val_macro_recall": 0.8122209731070121,
+   "val_macro_f1": 0.7498355001285661,
+   "val_nll": 0.33532994985580444
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.25354576531723505,
+   "epoch_sec": 48.12949728965759,
+   "val_accuracy": 0.8875552747946936,
+   "val_macro_precision": 0.7390135377470951,
+   "val_macro_recall": 0.8128175312213429,
+   "val_macro_f1": 0.7589214726210396,
+   "val_nll": 0.3262998163700104
+  },
+  {
+   "epoch": 6,
+   "train_loss": 0.21163363435290047,
+   "epoch_sec": 48.283968448638916,
+   "val_accuracy": 0.897662665824384,
+   "val_macro_precision": 0.7519870574907522,
+   "val_macro_recall": 0.809981858663318,
+   "val_macro_f1": 0.7719851922310181,
+   "val_nll": 0.31630459427833557
+  },
+  {
+   "epoch": 7,
+   "train_loss": 0.18794421799865932,
+   "epoch_sec": 48.85073161125183,
+   "val_accuracy": 0.8963992419456728,
+   "val_macro_precision": 0.7514229850265858,
+   "val_macro_recall": 0.8036506749747914,
+   "val_macro_f1": 0.7702241231777469,
+   "val_nll": 0.32483842968940735
+  },
+  {
+   "epoch": 8,
+   "train_loss": 0.16584209654078294,
+   "epoch_sec": 48.21768307685852,
+   "val_accuracy": 0.8957675300063171,
+   "val_macro_precision": 0.7507364093648271,
+   "val_macro_recall": 0.7860994597425858,
+   "val_macro_f1": 0.7647759263263918,
+   "val_nll": 0.3360010087490082
+  },
+  {
+   "epoch": 9,
+   "train_loss": 0.15427964760833446,
+   "epoch_sec": 47.631808042526245,
+   "val_accuracy": 0.8780795957043588,
+   "val_macro_precision": 0.727605595571141,
+   "val_macro_recall": 0.8066063510971194,
+   "val_macro_f1": 0.7448959698523314,
+   "val_nll": 0.40236514806747437
+  }
+ ],
+ "cfg": {
+  "text_col": "clean_syllable",
+  "label_col": "label",
+  "raw_col": "raw_text",
+  "embedding_dim": 300,
+  "hidden_dim": 128,
+  "num_layers": 2,
+  "dropout": 0.3,
+  "bidirectional": true,
+  "freeze_embeddings": false,
+  "pooling": "attention",
+  "vocab_size": 15000,
+  "min_freq": 1,
+  "max_length": 100,
+  "batch_size": 32,
+  "lr": 0.001,
+  "weight_decay": 0.0,
+  "epochs": 15,
+  "patience": 3,
+  "max_grad_norm": 5.0,
+  "seed": 44,
+  "num_workers": 0,
+  "pretrained": true,
+  "emb_path": "data/embeddings/word2vec_vi_syllables_300dims.txt",
+  "train_path": "data/processed/train.csv",
+  "val_path": "data/processed/val.csv",
+  "test_path": "data/processed/test.csv",
+  "ckpt_dir": "models/checkpoints",
+  "log_dir": "logs",
+  "tag": "syllable_s44",
+  "monitor": "macro_f1",
+  "wandb": false,
+  "wandb_project": "dl-nhom18-topic6-sentiment",
+  "device": "cuda"
+ }
+}

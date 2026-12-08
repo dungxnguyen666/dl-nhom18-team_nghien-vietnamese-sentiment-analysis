@@ -9,6 +9,7 @@ paths:
   val_data: "data/processed/val.csv"
   test_data: "data/processed/test.csv"
   pretrained_w2v: "data/embeddings/word2vec_vi_words_300dims.txt"
+  pretrained_w2v_syllable: "data/embeddings/word2vec_vi_syllables_300dims.txt"
   checkpoints_dir: "models/checkpoints"
   logs_dir: "logs"
 
@@ -36,6 +37,9 @@ models:
     lr: 1.0e-3
     max_length: 100
     vocab_size: 15000
+    pooling: "attention"
+    epochs: 15
+    early_stopping_patience: 3
 
   phobert:
     pretrained_name: "vinai/phobert-base-v2"
