@@ -8,6 +8,7 @@ Quy tắc kỹ thuật (GUIDELINES §3-A):
 """
 
 import argparse
+import json
 import os
 import sys
 import pickle
@@ -19,6 +20,7 @@ import pandas as pd
 import yaml
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import f1_score
 
 # Đảm bảo import được khi chạy trực tiếp: python src/models/baseline_lr.py
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
@@ -114,10 +116,18 @@ class BaselineTFIDFLogisticRegression:
         export_csv_path : đường dẫn xuất CSV phân tích lỗi (tùy chọn)
         split_name : tên tập (hiển thị khi in kết quả)
         """
-        y_pred = self.predict(texts)
         probabilities = self.predict_proba(texts)
+        y_pred = self.classifier.classes_[probabilities.argmax(axis=1)]
 
         metrics = compute_metrics(labels, y_pred)
+        per_class_f1 = f1_score(labels, y_pred, labels=[0, 1, 2], average=None, zero_division=0)
+        metrics.update(
+            {
+                "f1_neg": float(per_class_f1[0]),
+                "f1_neu": float(per_class_f1[1]),
+                "f1_pos": float(per_class_f1[2]),
+            }
+        )
         print_metrics_summary(
             y_true=labels,
             y_pred=y_pred,
@@ -271,11 +281,30 @@ def run_baseline_training(
         split_name="Test",
     )
 
-    # ── 8. Lưu mô hình ────────────────────
+    # ── 8. Lưu mô hình & Metrics JSON ──────
     ckpt_dir = cfg["paths"]["checkpoints_dir"]
     os.makedirs(ckpt_dir, exist_ok=True)
     save_path = os.path.join(ckpt_dir, f"baseline_tfidf_{text_mode}.pkl")
     model.save(save_path)
+
+    metrics_path = os.path.join(logs_dir, f"baseline_tfidf_{text_mode}_metrics.json")
+    payload = {
+        "name": f"baseline_tfidf_{text_mode}",
+        "val": val_metrics,
+        "test": test_metrics,
+        "cfg": {
+            "text_mode": text_mode,
+            "text_col": text_col,
+            "max_features": model_cfg.get("max_features", 10_000),
+            "ngram_range": list(model_cfg.get("ngram_range", [1, 2])),
+            "c_param": model_cfg.get("c_param", 1.0),
+            "class_weight": model_cfg.get("class_weight", "balanced"),
+            "seed": seed,
+        },
+    }
+    with open(metrics_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=1, ensure_ascii=False)
+    print(f"📊 Đã lưu metrics JSON → {metrics_path}")
 
     # ── 9. Tóm tắt kết quả ────────────────
     print(f"\n{'='*60}")
@@ -283,6 +312,7 @@ def run_baseline_training(
     print(f"  Val  Macro-F1 : {val_metrics['macro_f1']:.4f}")
     print(f"  Test Macro-F1 : {test_metrics['macro_f1']:.4f}")
     print(f"  Checkpoint    : {save_path}")
+    print(f"  Metrics JSON  : {metrics_path}")
     print(f"  Error Analysis: {test_csv_path}")
     print(f"{'='*60}\n")
 

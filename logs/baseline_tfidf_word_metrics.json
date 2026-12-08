@@ -1,0 +1,33 @@
+{
+ "name": "baseline_tfidf_word",
+ "val": {
+  "accuracy": 0.8862918509159823,
+  "macro_precision": 0.7349170599398821,
+  "macro_recall": 0.7967904779203298,
+  "macro_f1": 0.7542851532053408,
+  "f1_neg": 0.9045584045584045,
+  "f1_neu": 0.43,
+  "f1_pos": 0.9282970550576184
+ },
+ "test": {
+  "accuracy": 0.8692356285533797,
+  "macro_precision": 0.7119858945369876,
+  "macro_recall": 0.7437362412000813,
+  "macro_f1": 0.7229366989391498,
+  "f1_neg": 0.8976597974152987,
+  "f1_neu": 0.36009732360097324,
+  "f1_pos": 0.9110529758011773
+ },
+ "cfg": {
+  "text_mode": "word",
+  "text_col": "clean_word_nopunct",
+  "max_features": 10000,
+  "ngram_range": [
+   1,
+   2
+  ],
+  "c_param": 1.0,
+  "class_weight": "balanced",
+  "seed": 42
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "name": "baseline_tfidf_syllable",
+ "val": {
+  "accuracy": 0.881238155401137,
+  "macro_precision": 0.7321059643527987,
+  "macro_recall": 0.7975712453276352,
+  "macro_f1": 0.7520400154630957,
+  "f1_neg": 0.8986534372785259,
+  "f1_neu": 0.43349753694581283,
+  "f1_pos": 0.9239690721649485
+ },
+ "test": {
+  "accuracy": 0.8641819330385344,
+  "macro_precision": 0.707753242338499,
+  "macro_recall": 0.7401664971319241,
+  "macro_f1": 0.718523110747317,
+  "f1_neg": 0.8886569241475296,
+  "f1_neu": 0.3566265060240964,
+  "f1_pos": 0.9102859020703253
+ },
+ "cfg": {
+  "text_mode": "syllable",
+  "text_col": "clean_syllable",
+  "max_features": 10000,
+  "ngram_range": [
+   1,
+   2
+  ],
+  "c_param": 1.0,
+  "class_weight": "balanced",
+  "seed": 42
+ }
+}

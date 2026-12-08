@@ -88,8 +88,8 @@ class VietnameseTextCleaner:
         return self._emoji_re.sub(lambda m: self._emoji_lookup[m.group(0).lower()], text)
 
     def strip_urls_html(self, text: str) -> str:
-        text = re.sub(r"<[^>]+>", " ", text)
-        return re.sub(r"https?://\S+|www\.\S+", " ", text)
+        text = re.sub(r"https?://\S+|www\.\S+", " ", text)
+        return re.sub(r"</?[a-zA-Z][^>]*>", " ", text)
 
     def replace_teencode(self, text: str) -> str:
         tokens = re.findall(r"\w+|[^\w\s]", text, re.UNICODE)
@@ -121,9 +121,9 @@ class VietnameseTextCleaner:
             return ""
 
         text = self.normalize_unicode(text)
+        text = self.strip_urls_html(text)          # trước emoji & teencode
         if self.normalize_emoji:
             text = self.replace_emojis(text)
-        text = self.strip_urls_html(text)          # trước teencode
         if self.normalize_teencode:
             text = self.replace_teencode(text)
         if self.lowercase:

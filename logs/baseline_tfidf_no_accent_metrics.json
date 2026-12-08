@@ -1,0 +1,33 @@
+{
+ "name": "baseline_tfidf_no_accent",
+ "val": {
+  "accuracy": 0.8837650031585597,
+  "macro_precision": 0.7308853541900046,
+  "macro_recall": 0.7908058281583555,
+  "macro_f1": 0.7495597204334814,
+  "f1_neg": 0.9015691868758916,
+  "f1_neu": 0.42,
+  "f1_pos": 0.9271099744245525
+ },
+ "test": {
+  "accuracy": 0.8651295009475679,
+  "macro_precision": 0.707584256573436,
+  "macro_recall": 0.738955201977813,
+  "macro_f1": 0.718402006629116,
+  "f1_neg": 0.8931698774080561,
+  "f1_neu": 0.35436893203883496,
+  "f1_pos": 0.9076672104404567
+ },
+ "cfg": {
+  "text_mode": "no_accent",
+  "text_col": "clean_no_accent",
+  "max_features": 10000,
+  "ngram_range": [
+   1,
+   2
+  ],
+  "c_param": 1.0,
+  "class_weight": "balanced",
+  "seed": 42
+ }
+}
