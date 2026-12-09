@@ -1,0 +1,45 @@
+{
+ "name": "phobert_s43",
+ "best_epoch": 4,
+ "val": {
+  "accuracy": 0.9564118761844599,
+  "macro_precision": 0.8967322816891096,
+  "macro_recall": 0.8666267995757434,
+  "macro_f1": 0.8803724620827039,
+  "val_nll": 0.20372407138347626
+ },
+ "test": {
+  "accuracy": 0.9399873657612129,
+  "macro_precision": 0.862866475517488,
+  "macro_recall": 0.8178061123580426,
+  "macro_f1": 0.8367653953128729
+ },
+ "cfg": {
+  "model_name": "vinai/phobert-base-v2",
+  "text_col": "clean_word_keep_punct",
+  "label_col": "label",
+  "raw_col": "raw_text",
+  "max_length": 128,
+  "batch_size": 32,
+  "lr": 2e-05,
+  "weight_decay": 0.01,
+  "warmup_ratio": 0.1,
+  "epochs": 5,
+  "patience": 2,
+  "dropout": 0.1,
+  "max_grad_norm": 1.0,
+  "seed": 43,
+  "fp16": true,
+  "num_workers": 0,
+  "train_path": "data/processed/train.csv",
+  "val_path": "data/processed/val.csv",
+  "test_path": "data/processed/test.csv",
+  "ckpt_dir": "models/checkpoints",
+  "log_dir": "logs",
+  "tag": "s43",
+  "monitor": "macro_f1",
+  "wandb": false,
+  "wandb_project": "dl-nhom18-topic6-sentiment",
+  "device": "cuda"
+ }
+}
