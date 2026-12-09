@@ -1,4 +1,4 @@
-"""Nhánh 3: Fine-tuning vinai/phobert-base-v2 cho phân loại cảm xúc 3 lớp (TV3).
+"""Nhánh 3: Fine-tuning vinai/phobert-base-v2 cho phân loại cảm xúc 3 lớp.
 
 Chạy từ thư mục gốc của repo:
     python -m src.models.phobert --wandb                                   # mô hình chính
@@ -36,9 +36,6 @@ DEFAULTS = dict(
 )
 
 
-# --------------------------------------------------------------------------------------------
-# Cấu hình, thiết bị
-# --------------------------------------------------------------------------------------------
 def load_cfg(cli, section="phobert", defaults=None, path="configs/config.yaml"):
     """Ưu tiên: tham số dòng lệnh > configs/config.yaml > mặc định.
 
@@ -81,9 +78,6 @@ def run_name(base, tag):
     return base + (f"_{tag}" if tag else "")
 
 
-# --------------------------------------------------------------------------------------------
-# Dữ liệu
-# --------------------------------------------------------------------------------------------
 class TextDataset(Dataset):
     """Mỗi phần tử là (văn bản, nhãn); nhãn có thể là số nguyên hoặc vector (cho ABSA)."""
 
@@ -116,9 +110,6 @@ def make_loader(texts, labels, tokenizer, cfg, shuffle):
                       collate_fn=make_collate(tokenizer, cfg["max_length"]))
 
 
-# --------------------------------------------------------------------------------------------
-# Mô hình
-# --------------------------------------------------------------------------------------------
 class PhoBERTClassifier(nn.Module):
     """PhoBERT + dropout + một lớp tuyến tính trên vector <s> (CLS) của lớp cuối."""
 
@@ -135,9 +126,6 @@ class PhoBERTClassifier(nn.Module):
         return self.head(self.dropout(self.features(input_ids, attention_mask)))
 
 
-# --------------------------------------------------------------------------------------------
-# Huấn luyện / đánh giá (dùng chung với ABSA)
-# --------------------------------------------------------------------------------------------
 @torch.no_grad()
 def predict_probs(model, loader, device):
     """Trả (xác suất softmax theo chiều cuối, nhãn thật)."""
@@ -226,9 +214,6 @@ def init_wandb(cfg, name):
     return wandb.init(project=cfg["wandb_project"], name=name, config=cfg)
 
 
-# --------------------------------------------------------------------------------------------
-# Quy trình đầy đủ cho mô hình chính
-# --------------------------------------------------------------------------------------------
 def run(cfg):
     set_seed(cfg["seed"])
     device = get_device(cfg["device"])
@@ -271,9 +256,6 @@ def run(cfg):
     return result
 
 
-# --------------------------------------------------------------------------------------------
-# Suy luận (dùng cho Gradio và phân tích lỗi)
-# --------------------------------------------------------------------------------------------
 def load_for_inference(ckpt_path, device=None, builder=None):
     """Nạp checkpoint đã huấn luyện. `builder(cfg)` cho phép ABSA dựng mô hình khác."""
     device = device or get_device()

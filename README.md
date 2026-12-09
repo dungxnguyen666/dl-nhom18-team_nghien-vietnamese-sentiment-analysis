@@ -1,6 +1,6 @@
 # [Bài Tập Lớn Học Sâu - Nhóm 18 - Đề Tài 06] Phân Tích Cảm Xúc Văn Bản Tiếng Việt
 
-Tài liệu này là **Đặc tả Kỹ thuật & Hướng dẫn Thực hiện (Single Source of Truth)** dành cho các thành viên Nhóm 18 và các công cụ AI hỗ trợ lập trình (Cursor, GitHub Copilot, Claude, ChatGPT...). Mọi thành viên khi viết code hoặc soạn báo cáo chuẩn hội nghị ACL bắt buộc phải tuân thủ thống nhất các quy chuẩn dưới đây.
+Tài liệu này là **Đặc tả Kỹ thuật & Hướng dẫn Thực hiện (Single Source of Truth)** dành cho các thành viên Nhóm 18. Mọi thành viên khi viết code hoặc soạn báo cáo chuẩn hội nghị ACL bắt buộc phải tuân thủ thống nhất các quy chuẩn dưới đây.
 
 ---
 

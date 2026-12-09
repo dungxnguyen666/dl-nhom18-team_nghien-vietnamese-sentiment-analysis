@@ -23,11 +23,10 @@ def _load_json_dict(filename: str, fallback: Dict[str, str]) -> Dict[str, str]:
 
 
 class VietnameseTextCleaner:
-    """
-    Bộ tiền xử lý văn bản tiếng Việt chuẩn hóa cho Đề tài 6 (Nhóm 18 - v2.0).
-    - Cố định công cụ tách từ PyVi (tương thích chuẩn RDRSegmenter của PhoBERT).
-    - Hỗ trợ tra từ điển Teencode/Emoji không phân biệt chữ hoa/thường.
-    - Hỗ trợ cờ keep_punctuation=True (cho PhoBERT) và False (cho TF-IDF/BiLSTM).
+    """Tiền xử lý văn bản tiếng Việt: Unicode NFC, bỏ URL/HTML, emoji, teencode, tách từ PyVi.
+
+    Từ điển teencode/emoji tra không phân biệt hoa thường. keep_punctuation=True dùng cho
+    PhoBERT, False cho TF-IDF và BiLSTM.
     """
 
     DEFAULT_TEENCODE_DICT: Dict[str, str] = {
@@ -152,6 +151,6 @@ def clean_word_keep_punct(text: str) -> str:
 if __name__ == "__main__":
     cleaner = VietnameseTextCleaner()
     sample = "Thầy dạy vkl hay, ok! Ko uổng công đk môn học sâu :))"
-    print("📌 Văn bản gốc:", sample)
-    print("✅ Sau tiền xử lý (Chuẩn):", cleaner.clean(sample))
-    print("🧪 Thí nghiệm không dấu:", cleaner.clean(sample, remove_accents=True))
+    print("Gốc:      ", sample)
+    print("Đã xử lý: ", cleaner.clean(sample))
+    print("Không dấu:", cleaner.clean(sample, remove_accents=True))

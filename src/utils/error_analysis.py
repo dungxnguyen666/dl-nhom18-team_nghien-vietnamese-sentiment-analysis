@@ -1,4 +1,4 @@
-"""Công cụ phân tích lỗi cho notebooks/02_error_analysis.ipynb (TV3).
+"""Công cụ phân tích lỗi cho notebooks/02_error_analysis.ipynb.
 
 Đọc các file logs/<model>_test_preds.csv (cột: sentence, clean_sentence, true_label, pred_label,
 prob_neg, prob_neu, prob_pos, is_correct) và gắn cờ các nhóm lỗi kinh điển: câu mỉa mai, câu hai vế
