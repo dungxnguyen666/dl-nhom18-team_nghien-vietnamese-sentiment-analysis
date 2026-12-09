@@ -24,7 +24,7 @@ EXAMPLES = [
     "Bài giảng bình thường, không có gì đặc biệt.",
     "Thầy dạy hay nhưng bài tập nhiều quá.",
     "Hay thật đấy, đăng ký môn mà web sập cả ngày.",
-    "may nay pin trau, camera chup dep, gia hoi cao",   # không dấu (ablation)
+    "thay day rat de hieu nhung bai tap hoi nhieu",     # không dấu (Ablation 2)
 ]
 
 
