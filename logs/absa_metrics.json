@@ -2,36 +2,36 @@
  "name": "absa",
  "best_epoch": 4,
  "val": {
-  "pair_precision": 0.8458622867972204,
-  "pair_recall": 0.8458622867972204,
-  "pair_f1": 0.8458622867972205,
-  "detect_f1": 0.883133291219204,
-  "mean_macro_f1": 0.6739769125220458,
+  "pair_precision": 0.85028427037271,
+  "pair_recall": 0.85028427037271,
+  "pair_f1": 0.85028427037271,
+  "detect_f1": 0.8875552747946938,
+  "mean_macro_f1": 0.6808688393190097,
   "per_aspect_macro_f1": {
-   "lecturer": 0.77671969069872,
-   "program": 0.6201745169237637,
-   "facility": 0.6415209970171835,
-   "others": 0.657492445448516
+   "lecturer": 0.7727991722447394,
+   "program": 0.6427999465574062,
+   "facility": 0.6411664368619684,
+   "others": 0.6667098016119244
   },
-  "topic_acc": 0.883133291219204,
-  "topic_macro_f1": 0.8017518160357905,
-  "sent_macro_f1": 0.8806758326599322
+  "topic_acc": 0.8875552747946936,
+  "topic_macro_f1": 0.8076807002375591,
+  "sent_macro_f1": 0.8739357324120114
  },
  "test": {
-  "pair_precision": 0.8256475047378395,
-  "pair_recall": 0.8256475047378395,
-  "pair_f1": 0.8256475047378395,
-  "detect_f1": 0.8774478837650032,
-  "mean_macro_f1": 0.6319125986542192,
+  "pair_precision": 0.8313329121920404,
+  "pair_recall": 0.8313329121920404,
+  "pair_f1": 0.8313329121920403,
+  "detect_f1": 0.8787113076437144,
+  "mean_macro_f1": 0.6278192279270087,
   "per_aspect_macro_f1": {
-   "lecturer": 0.7336155426154427,
-   "program": 0.6420572217997254,
-   "facility": 0.5700887932936245,
-   "others": 0.5818888369080844
+   "lecturer": 0.7408654107776222,
+   "program": 0.6286811092976732,
+   "facility": 0.5718803719842519,
+   "others": 0.5698500196484877
   },
-  "topic_acc": 0.8774478837650032,
-  "topic_macro_f1": 0.7917969365685366,
-  "sent_macro_f1": 0.8106330171637129
+  "topic_acc": 0.8787113076437144,
+  "topic_macro_f1": 0.7908199276602229,
+  "sent_macro_f1": 0.8122487079358186
  },
  "cfg": {
   "model_name": "vinai/phobert-base-v2",
@@ -57,7 +57,7 @@
   "log_dir": "logs",
   "tag": "",
   "monitor": "pair_f1",
-  "wandb": true,
+  "wandb": false,
   "wandb_project": "dl-nhom18-topic6-sentiment",
   "device": "cuda",
   "mode": "vsfc_topic",

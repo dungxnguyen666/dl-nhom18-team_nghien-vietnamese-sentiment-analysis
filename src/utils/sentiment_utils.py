@@ -1,8 +1,7 @@
-"""Tiện ích dùng chung cho phần của TV3 (PhoBERT, ABSA, phân tích lỗi).
+"""Tiện ích dùng chung cho PhoBERT, BiLSTM, ABSA và phân tích lỗi.
 
 Chỉ phụ thuộc numpy / pandas / scikit-learn nên kiểm thử được mà không cần GPU.
 """
-import random
 import re
 
 import numpy as np
@@ -15,20 +14,9 @@ _STATE_TO_ID = {"negative": 1, "neutral": 2, "positive": 3}
 
 
 def set_seed(seed=42):
-    """Cố định seed (python, numpy, torch); gọi thêm set_seed của nhóm nếu có."""
-    random.seed(seed)
-    np.random.seed(seed)
-    try:
-        import torch
-        torch.manual_seed(seed)
-        torch.cuda.manual_seed_all(seed)
-    except ImportError:
-        pass
-    try:
-        from src.utils.seed import set_seed as team_set_seed
-        team_set_seed(seed)
-    except Exception:
-        pass
+    """Import muộn để module này không phụ thuộc torch khi chỉ dùng độ đo."""
+    from src.utils.seed import set_seed as _set_seed
+    _set_seed(seed)
 
 
 def balanced_class_weights(labels, n_classes, max_weight=None):
@@ -115,8 +103,7 @@ _PAIR_RE = re.compile(r"\{?\s*([^#{};]+?)\s*#\s*(Negative|Neutral|Positive)\s*\}
 def parse_visfd_label(label, aspects):
     """Đổi chuỗi nhãn kiểu '{CAMERA#Positive};{SER&ACC#Negative}' thành {khía_cạnh: 0..3}.
 
-    LƯU Ý: định dạng này là giả định về file UIT-ViSFD gốc - hãy in thử vài dòng thật để kiểm tra.
-    Nếu một khía cạnh xuất hiện nhiều lần, giá trị cuối cùng được giữ.
+    Định dạng chưa được đối chiếu với file UIT-ViSFD gốc. Nếu một khía cạnh xuất hiện nhiều lần, giá trị cuối cùng được giữ.
     """
     out = {a: 0 for a in aspects}
     if not isinstance(label, str):
@@ -128,9 +115,6 @@ def parse_visfd_label(label, aspects):
     return out
 
 
-# --------------------------------------------------------------------------------------------
-# ABSA-lite trên UIT-VSFC: mỗi câu có đúng 1 chủ đề (topic) và 1 nhãn cảm xúc
-# --------------------------------------------------------------------------------------------
 def vsfc_to_aspect_matrix(topic_ids, sentiment, n_topics):
     """(topic, cảm xúc 0/1/2) -> ma trận (n, n_topics) trạng thái 0..3.
 

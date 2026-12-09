@@ -1,4 +1,4 @@
-"""Tạo data/processed_absa/{train,val,test}.csv cho ABSA từ UIT-ViSFD gốc (TV3).
+"""Tạo data/processed_absa/{train,val,test}.csv cho ABSA từ UIT-ViSFD gốc.
 
     python data/prepare_absa_dataset.py --train data/raw/Train.csv --val data/raw/Dev.csv \
         --test data/raw/Test.csv --comment-col comment --label-col label
@@ -6,8 +6,8 @@
 Đầu ra: raw_text, clean_word_keep_punct và một cột 0..3 cho mỗi khía cạnh
 (0 None, 1 Negative, 2 Neutral, 3 Positive).
 
-GIẢ ĐỊNH CẦN KIỂM TRA: tên cột và dạng nhãn '{CAMERA#Positive};{SER&ACC#Negative}' của file ViSFD gốc.
-Hãy chạy với --peek để in vài dòng đầu và kiểm tra trước khi xuất.
+Tên cột và dạng nhãn '{CAMERA#Positive};{SER&ACC#Negative}' chưa được đối chiếu với file ViSFD gốc;
+dùng --peek để xem vài dòng đầu trước khi xuất.
 """
 import argparse
 import sys
@@ -15,7 +15,6 @@ from pathlib import Path
 
 import pandas as pd
 
-# Đảm bảo import được `src` khi chạy trực tiếp: python data/prepare_absa_dataset.py
 _ROOT = str(Path(__file__).resolve().parent.parent)
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)

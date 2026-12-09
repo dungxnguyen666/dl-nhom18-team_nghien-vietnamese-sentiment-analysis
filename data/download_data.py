@@ -12,7 +12,7 @@ def load_vsfc():
     try:
         return load_dataset(PRIMARY_REPO)
     except Exception as e:
-        print(f"⚠️ Không tải được {PRIMARY_REPO} ({e}). Thử {FALLBACK_REPO}...")
+        print(f"Không tải được {PRIMARY_REPO} ({e}), thử {FALLBACK_REPO}")
         return load_dataset(FALLBACK_REPO)
 
 
@@ -21,10 +21,10 @@ def download_and_prepare_vsfc(output_dir: str = "data/raw", force: bool = False)
 
     targets = {s: os.path.join(output_dir, f"{n}.csv") for s, n in SPLIT_MAP.items()}
     if not force and all(os.path.exists(p) for p in targets.values()):
-        print("✅ Dữ liệu đã có sẵn, bỏ qua (dùng --force để tải lại).")
+        print("Dữ liệu đã có sẵn, bỏ qua (dùng --force để tải lại).")
         return
 
-    print("⏳ Đang tải UIT-VSFC từ HuggingFace...")
+    print("Đang tải UIT-VSFC từ HuggingFace")
     dataset = load_vsfc()
 
     missing = [s for s in SPLIT_MAP if s not in dataset]
@@ -34,9 +34,7 @@ def download_and_prepare_vsfc(output_dir: str = "data/raw", force: bool = False)
     for split, path in targets.items():
         df = dataset[split].to_pandas()
         df.to_csv(path, index=False, encoding="utf-8-sig")
-        print(f"✅ {os.path.basename(path)}: {len(df)} mẫu -> {path}")
-
-    print("\n🎉 Hoàn thành tải và chuẩn bị dữ liệu UIT-VSFC!")
+        print(f"{os.path.basename(path)}: {len(df)} mẫu -> {path}")
 
 
 if __name__ == "__main__":

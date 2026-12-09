@@ -1,18 +1,18 @@
 {
  "name": "phobert",
- "best_epoch": 3,
+ "best_epoch": 4,
  "val": {
-  "accuracy": 0.9570435881238155,
-  "macro_precision": 0.9047466740666138,
-  "macro_recall": 0.8668646745592242,
-  "macro_f1": 0.8838628274900232,
-  "val_nll": 0.17948207259178162
+  "accuracy": 0.9576753000631711,
+  "macro_precision": 0.9100241057778181,
+  "macro_recall": 0.8716658228601761,
+  "macro_f1": 0.8888253056726033,
+  "val_nll": 0.19253118336200714
  },
  "test": {
-  "accuracy": 0.9374605180037903,
-  "macro_precision": 0.8673012874721638,
-  "macro_recall": 0.8069816952460359,
-  "macro_f1": 0.830865910341517
+  "accuracy": 0.9377763739734681,
+  "macro_precision": 0.8534025550974703,
+  "macro_recall": 0.812738947563849,
+  "macro_f1": 0.8299819871590309
  },
  "cfg": {
   "model_name": "vinai/phobert-base-v2",
@@ -38,7 +38,7 @@
   "log_dir": "logs",
   "tag": "",
   "monitor": "macro_f1",
-  "wandb": true,
+  "wandb": false,
   "wandb_project": "dl-nhom18-topic6-sentiment",
   "device": "cuda"
  }

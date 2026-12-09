@@ -4,7 +4,6 @@ import sys
 import pandas as pd
 from tqdm import tqdm
 
-# Thêm đường dẫn gốc để import src
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from src.preprocessing.cleaner import VietnameseTextCleaner
 
@@ -12,12 +11,12 @@ from src.preprocessing.cleaner import VietnameseTextCleaner
 def _load_vsfc_from_hf():
     from datasets import load_dataset
 
-    print("⏳ Đang tải UIT-VSFC từ HuggingFace (repo Parquet chuẩn: tridm/UIT-VSFC)...")
+    print("Đang tải UIT-VSFC từ HuggingFace (tridm/UIT-VSFC)")
     # tridm/UIT-VSFC chứa đúng nguyên bản UIT-VSFC dạng Parquet, tương thích datasets >= 3.0
     try:
         return load_dataset("tridm/UIT-VSFC")
     except Exception as e:
-        print(f"⚠️ Thử tải từ uitnlp/vietnamese_students_feedback (trust_remote_code=True)... ({e})")
+        print(f"Lỗi ({e}), thử uitnlp/vietnamese_students_feedback")
         return load_dataset("uitnlp/vietnamese_students_feedback", trust_remote_code=True)
 
 
@@ -29,7 +28,6 @@ def prepare_vsfc_dataset(
     os.makedirs(raw_dir, exist_ok=True)
     os.makedirs(output_dir, exist_ok=True)
 
-    # Khởi tạo các bộ clean theo từng cấu hình
     cleaner_nopunct = VietnameseTextCleaner(lowercase=True, keep_punctuation=False, use_word_segmentation=True)
     cleaner_keep_punct = VietnameseTextCleaner(lowercase=False, keep_punctuation=True, use_word_segmentation=True)
     cleaner_syllable = VietnameseTextCleaner(lowercase=True, keep_punctuation=False, use_word_segmentation=False)
@@ -45,7 +43,7 @@ def prepare_vsfc_dataset(
         os.path.exists(os.path.join(raw_dir, fn)) for fn in splits.values()
     )
     if use_local_raw:
-        print(f"📁 Đang đọc dữ liệu thô có sẵn từ {raw_dir}/ (dùng --force để tải lại từ HuggingFace).")
+        print(f"Đọc dữ liệu thô từ {raw_dir}/ (dùng --force để tải lại từ HuggingFace)")
         raw_dataset = None
     else:
         raw_dataset = _load_vsfc_from_hf()
@@ -53,18 +51,16 @@ def prepare_vsfc_dataset(
     label_map = {"negative": 0, "neutral": 1, "positive": 2}
 
     for hf_split, out_filename in splits.items():
-        print(f"\n🔄 Đang xử lý tập: {hf_split} -> {out_filename}")
+        print(f"\n{hf_split} -> {out_filename}")
         raw_csv_path = os.path.join(raw_dir, out_filename)
 
         if use_local_raw:
             df_raw = pd.read_csv(raw_csv_path)
         else:
             df_raw = pd.DataFrame(raw_dataset[hf_split])
-            # 1. Lưu bản raw nguyên gốc vào data/raw/
             df_raw.to_csv(raw_csv_path, index=False, encoding="utf-8-sig")
-            print(f"📁 Đã lưu dữ liệu thô -> {raw_csv_path}")
+            print(f"Đã lưu dữ liệu thô: {raw_csv_path}")
 
-        # Lấy tên cột văn bản và nhãn tương ứng
         text_col = "sentence" if "sentence" in df_raw.columns else "Sentence"
         raw_texts = df_raw[text_col].tolist()
 
@@ -101,7 +97,7 @@ def prepare_vsfc_dataset(
             "label": labels,
         }
 
-        # Lưu thêm thông tin topic cho bài toán mở rộng ABSA nếu có
+        # topic dùng cho ABSA
         if "Topic" in df_raw.columns:
             df_dict["topic"] = df_raw["Topic"].tolist()
         elif "topic" in df_raw.columns:
@@ -114,15 +110,14 @@ def prepare_vsfc_dataset(
 
         df = pd.DataFrame(df_dict)
 
-        # Lọc bỏ các dòng có text rỗng sau khi làm sạch
         initial_len = len(df)
         df = df[df["clean_word_nopunct"].str.len() > 0].reset_index(drop=True)
         if len(df) < initial_len:
-            print(f"⚠️ Đã loại bỏ {initial_len - len(df)} mẫu rỗng.")
+            print(f"Bỏ {initial_len - len(df)} mẫu rỗng sau khi làm sạch")
 
         out_path = os.path.join(output_dir, out_filename)
         df.to_csv(out_path, index=False, encoding="utf-8-sig")
-        print(f"✅ Đã xuất {out_path} ({len(df)} mẫu)")
+        print(f"Đã xuất {out_path} ({len(df)} mẫu)")
 
 
 if __name__ == "__main__":

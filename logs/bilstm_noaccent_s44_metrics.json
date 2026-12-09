@@ -1,0 +1,111 @@
+{
+ "name": "bilstm_noaccent_s44",
+ "best_epoch": 2,
+ "val": {
+  "accuracy": 0.8761844598862919,
+  "macro_precision": 0.7258934115426104,
+  "macro_recall": 0.7897540771744008,
+  "macro_f1": 0.7451616173571435,
+  "nll": 0.3499322235584259
+ },
+ "test": {
+  "accuracy": 0.8698673404927353,
+  "macro_precision": 0.7264639320872339,
+  "macro_recall": 0.7737696605307448,
+  "macro_f1": 0.7424872750222086
+ },
+ "embedding": {
+  "vocab": 3082,
+  "exact": 989,
+  "composed": 1760,
+  "oov": 333,
+  "coverage": 0.892
+ },
+ "history": [
+  {
+   "epoch": 1,
+   "train_loss": 0.6673129171174664,
+   "epoch_sec": 39.55851674079895,
+   "val_accuracy": 0.8016424510423247,
+   "val_macro_precision": 0.696353583667953,
+   "val_macro_recall": 0.7985934681130656,
+   "val_macro_f1": 0.6801580956528192,
+   "val_nll": 0.4981147348880768
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.4386007632415055,
+   "epoch_sec": 40.0377984046936,
+   "val_accuracy": 0.8761844598862919,
+   "val_macro_precision": 0.7258934115426104,
+   "val_macro_recall": 0.7897540771744008,
+   "val_macro_f1": 0.7451616173571435,
+   "val_nll": 0.3499322235584259
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.34917109330606194,
+   "epoch_sec": 40.38621282577515,
+   "val_accuracy": 0.8313329121920404,
+   "val_macro_precision": 0.6959896326849117,
+   "val_macro_recall": 0.7848968494337445,
+   "val_macro_f1": 0.6970739008523893,
+   "val_nll": 0.4248567819595337
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.2766254975554122,
+   "epoch_sec": 40.003379106521606,
+   "val_accuracy": 0.8742893240682249,
+   "val_macro_precision": 0.7231064793537622,
+   "val_macro_recall": 0.8010857043893426,
+   "val_macro_f1": 0.7415506316290438,
+   "val_nll": 0.3504627048969269
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.23422321234472024,
+   "epoch_sec": 39.8779022693634,
+   "val_accuracy": 0.8704990524320909,
+   "val_macro_precision": 0.7192960392137068,
+   "val_macro_recall": 0.7891222783217765,
+   "val_macro_f1": 0.7373370016595328,
+   "val_nll": 0.3600040078163147
+  }
+ ],
+ "cfg": {
+  "text_col": "clean_no_accent",
+  "label_col": "label",
+  "raw_col": "raw_text",
+  "embedding_dim": 300,
+  "hidden_dim": 128,
+  "num_layers": 2,
+  "dropout": 0.3,
+  "bidirectional": true,
+  "freeze_embeddings": false,
+  "pooling": "attention",
+  "vocab_size": 15000,
+  "min_freq": 1,
+  "max_length": 100,
+  "batch_size": 32,
+  "lr": 0.001,
+  "weight_decay": 0.0,
+  "epochs": 15,
+  "patience": 3,
+  "max_grad_norm": 5.0,
+  "seed": 44,
+  "num_workers": 0,
+  "pretrained": true,
+  "emb_path": "data/embeddings/word2vec_vi_words_300dims.txt",
+  "train_path": "data/processed/train.csv",
+  "val_path": "data/processed/val.csv",
+  "test_path": "data/processed/test.csv",
+  "ckpt_dir": "models/checkpoints",
+  "log_dir": "logs",
+  "tag": "noaccent_s44",
+  "monitor": "macro_f1",
+  "wandb": false,
+  "wandb_project": "dl-nhom18-topic6-sentiment",
+  "device": "cuda"
+ }
+}

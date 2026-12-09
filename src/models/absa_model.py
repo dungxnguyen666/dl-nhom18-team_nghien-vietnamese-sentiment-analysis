@@ -1,4 +1,4 @@
-"""Mở rộng: Phân tích cảm xúc theo khía cạnh (ABSA) bằng học đa nhiệm trên PhoBERT (TV3).
+"""Mở rộng: Phân tích cảm xúc theo khía cạnh (ABSA) bằng học đa nhiệm trên PhoBERT.
 
 Một encoder PhoBERT dùng chung, N nhánh phân loại (mỗi khía cạnh một nhánh), mỗi nhánh dự đoán
 4 trạng thái: 0 None, 1 Negative, 2 Neutral, 3 Positive. Loss = trung bình cross-entropy của N nhánh,
@@ -30,7 +30,7 @@ from src.models.phobert import (DEFAULTS, PhoBERTClassifier, build_parser, fit, 
 from src.utils.sentiment_utils import (absa_preds_dataframe, balanced_class_weights, decode_single,
                                        pair_metrics, set_seed, topic_metrics, vsfc_to_aspect_matrix)
 
-# 10 khía cạnh của UIT-ViSFD (chỉ dùng cho mode "visfd"; kiểm tra lại với dữ liệu thật).
+# 10 khía cạnh của UIT-ViSFD, chỉ dùng cho mode "visfd".
 ASPECTS_VISFD = ["SCREEN", "CAMERA", "FEATURES", "BATTERY", "PERFORMANCE", "STORAGE", "DESIGN",
                  "PRICE", "GENERAL", "SER&ACC"]
 

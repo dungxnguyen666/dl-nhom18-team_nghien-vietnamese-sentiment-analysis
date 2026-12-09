@@ -23,8 +23,8 @@ ABLATION_SEGMENTATION = [
     ("BiLSTM + PhoW2V", "bilstm", "bilstm_syllable"),
     ("PhoBERT", "phobert_word_nopunct", "phobert_syllable"),
 ]
-# clean_no_accent = bỏ dấu(clean_word_nopunct), nên mốc "Có dấu" của PhoBERT phải là bản word_nopunct
-# (không phải `phobert` dùng clean_word_keep_punct) để ΔF1 chỉ phản ánh việc bỏ dấu.
+# clean_no_accent là clean_word_nopunct đã bỏ dấu, nên mốc có dấu của PhoBERT là phobert_word_nopunct
+# (không phải phobert, vốn dùng clean_word_keep_punct) để ΔF1 chỉ phản ánh việc bỏ dấu.
 ABLATION_ACCENT = [
     ("TF-IDF + LR", "baseline_tfidf_word", "baseline_tfidf_no_accent"),
     ("BiLSTM + PhoW2V", "bilstm", "bilstm_noaccent"),
@@ -59,6 +59,8 @@ def seed_from_json(log_dir, name):
 
 def metrics_from_csv(path):
     d = pd.read_csv(path)
+    if not {"true_label", "pred_label"} <= set(d.columns):
+        return None  # không phải dự đoán 3 lớp (vd. absa_test_preds.csv lưu cặp khía cạnh)
     y, p = d["true_label"].astype(int), d["pred_label"].astype(int)
     m = cls_metrics(y, p)
     per = f1_score(y, p, labels=[0, 1, 2], average=None, zero_division=0)
@@ -70,7 +72,9 @@ def collect_runs(log_dir="logs"):
     runs = {}
     for f in glob.glob(str(Path(log_dir) / "*_test_preds.csv")):
         name = Path(f).name[: -len("_test_preds.csv")]
-        runs[name] = metrics_from_csv(f)
+        m = metrics_from_csv(f)
+        if m is not None:
+            runs[name] = m
     for f in glob.glob(str(Path(log_dir) / "*_metrics.json")):
         name = Path(f).name[: -len("_metrics.json")]
         if name in runs:

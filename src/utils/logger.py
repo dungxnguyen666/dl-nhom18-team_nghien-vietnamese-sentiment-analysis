@@ -10,7 +10,7 @@ def setup_logger(
     log_file: Optional[str] = None,
     level: int = logging.INFO,
 ) -> logging.Logger:
-    """Khởi tạo logger đồng thời ghi ra console và file."""
+    """Logger ghi ra console và (tùy chọn) file."""
     log = logging.getLogger(name)
     log.setLevel(level)
 
@@ -37,10 +37,7 @@ def setup_logger(
 
 
 class WandbLogger:
-    """
-    Quản lý tích hợp Weights & Biases (W&B) theo đặc tả Mục 4 (Markdown.md).
-    Tự động fallback an toàn nếu W&B chưa cài đặt hoặc đang chạy offline.
-    """
+    """Bọc wandb; tự tắt nếu không khởi tạo được run."""
 
     def __init__(
         self,
@@ -64,19 +61,17 @@ class WandbLogger:
                 config=config,
                 reinit=True,
             )
-            logger.info(f"🚀 W&B Run đã khởi tạo: {self.run.name} (Project: {project})")
+            logger.info(f"W&B run: {self.run.name} (project: {project})")
         except Exception as e:
-            logger.warning(f"⚠️ Không thể khởi tạo W&B ({e}). Chuyển sang chế độ chạy offline (không log lên web).")
+            logger.warning(f"Không khởi tạo được W&B ({e}), bỏ qua việc log.")
             self.enabled = False
             self.wandb = None
 
     def log_metrics(self, metrics: Dict[str, Any], step: Optional[int] = None) -> None:
-        """Log các độ đo sau mỗi epoch hoặc bước huấn luyện."""
         if self.enabled and self.run is not None:
             self.wandb.log(metrics, step=step)
 
     def finish(self) -> None:
-        """Đóng phiên W&B."""
         if self.enabled and self.run is not None:
             self.wandb.finish()
 
