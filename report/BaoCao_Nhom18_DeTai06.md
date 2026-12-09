@@ -9,8 +9,8 @@
 | Thành viên 3 | *(điền)* | *(điền)* |
 
 - Mã nguồn: https://github.com/dungxnguyen666/dl-nhom18-team_nghien-vietnamese-sentiment-analysis
-- Demo trực tuyến: https://huggingface.co/spaces/HQH56/vietnamese-sentiment-vsfc (xem Mục 8)
 - Mô hình đã tinh chỉnh: https://huggingface.co/HQH56/phobert-base-v2-vsfc
+- Demo: giao diện web Gradio, link công khai được cung cấp khi trình bày (xem Mục 8).
 
 ---
 
@@ -298,9 +298,9 @@ Demo web xây dựng bằng Gradio (`app.py`) gồm hai tab:
 
 Câu nhập vào được xử lý bằng đúng hàm tiền xử lý đã dùng khi tạo dữ liệu huấn luyện (`clean_word_keep_punct`), nên mô hình nhận đầu vào cùng phân phối với lúc học.
 
-**Thử trực tuyến:** https://huggingface.co/spaces/HQH56/vietnamese-sentiment-vsfc
+**Thử trực tuyến:** khi trình bày, nhóm chạy `python app.py --share`. Gradio tạo một link công khai dạng `https://<mã>.gradio.live` trỏ tới máy đang chạy demo. Giảng viên mở link trên máy hoặc điện thoại của mình để tự nhập câu và thử, không cần cài đặt hay đăng nhập. Link chỉ hoạt động khi máy chạy demo còn bật, tối đa 1 tuần; mỗi lần chạy lại sẽ sinh link mới.
 
-Demo chạy trên HuggingFace Spaces (CPU miễn phí), không cần đăng nhập. Space tự tạm dừng khi lâu không có người dùng; lần mở đầu tiên sau đó cần khoảng 1–2 phút để khởi động lại. Hai mô hình trên Space là đúng các checkpoint được đánh giá trong báo cáo (PhoBERT seed 42: Macro-F1 83,00; ABSA: pair-F1 83,13), được chuyển sang định dạng safetensors; xác suất dự đoán trùng khớp với checkpoint gốc.
+Demo dùng đúng các checkpoint được đánh giá trong báo cáo (PhoBERT seed 42: Macro-F1 83,00; ABSA: pair-F1 83,13). Trọng số hai mô hình được công bố tại https://huggingface.co/HQH56/phobert-base-v2-vsfc dưới dạng safetensors, kèm tokenizer. Chúng tôi đã kiểm tra rằng xác suất dự đoán từ bản này trùng khớp với checkpoint gốc.
 
 **Chạy trên máy:**
 
@@ -308,6 +308,7 @@ Demo chạy trên HuggingFace Spaces (CPU miễn phí), không cần đăng nh�
 pip install -r requirements.txt
 hf auth login            # vinai/phobert-base-v2 là repo gated trên HuggingFace
 python app.py            # mở http://127.0.0.1:7860
+python app.py --share    # thêm link công khai tạm thời *.gradio.live
 ```
 
 **Gợi ý câu thử:**
@@ -361,7 +362,7 @@ python train.py --model bilstm --no-pretrained --tag random --seeds 42 43 44
 python train.py --model phobert --seeds 42 43 44                # cần GPU
 python -m src.models.absa_model                                 # ABSA, cần GPU
 python evaluate.py --latex --all                                # tổng hợp toàn bộ bảng
-python deploy/export_model.py && python deploy/push_to_hub.py   # đưa demo lên HuggingFace Spaces
+python deploy/export_model.py && python deploy/push_to_hub.py   # đưa trọng số lên HuggingFace Hub
 ```
 
 Kết quả từng lượt chạy (cấu hình, độ đo, lịch sử huấn luyện) được lưu ở `logs/<tên>_metrics.json`. Dự đoán trên tập kiểm thử được lưu ở `logs/<tên>_test_preds.csv`.
