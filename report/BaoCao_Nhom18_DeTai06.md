@@ -4,9 +4,9 @@
 
 | Thành viên | Họ và tên | MSSV |
 |---|---|---|
-| Thành viên 1 | *(điền)* | *(điền)* |
-| Thành viên 2 | *(điền)* | *(điền)* |
-| Thành viên 3 | *(điền)* | *(điền)* |
+| Thành viên 1 | Nguyễn Tiến Dũng | 24022301 |
+| Thành viên 2 | Hoàng Quốc Hùng | 24022343 |
+| Thành viên 3 | Nguyễn Duy Hưng | 24022349 |
 
 - Mã nguồn: https://github.com/dungxnguyen666/dl-nhom18-team_nghien-vietnamese-sentiment-analysis
 - Mô hình đã tinh chỉnh: https://huggingface.co/HQH56/phobert-base-v2-vsfc
