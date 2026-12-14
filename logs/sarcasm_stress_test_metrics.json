@@ -1,0 +1,28 @@
+{
+  "meta": {
+    "sarcasm_csv": "data/sarcasm_stress_test.csv",
+    "n_total": 20,
+    "n_sarcasm": 16,
+    "n_control": 4,
+    "sources": {
+      "lr": "models/checkpoints/baseline_tfidf_word.pkl",
+      "phobert": "hf://HQH56/phobert-base-v2-vsfc"
+    }
+  },
+  "models": {
+    "lr": {
+      "acc_all": 0.7,
+      "acc_sarcasm_only": 0.75,
+      "acc_control": 0.5,
+      "correct_sarcasm": 12,
+      "correct_control": 2
+    },
+    "phobert": {
+      "acc_all": 0.6,
+      "acc_sarcasm_only": 0.5625,
+      "acc_control": 0.75,
+      "correct_sarcasm": 9,
+      "correct_control": 3
+    }
+  }
+}
