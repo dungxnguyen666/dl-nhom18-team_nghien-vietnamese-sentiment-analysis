@@ -37,6 +37,16 @@ VI_TOPICS = {
     "program": "Chương trình đào tạo",
     "facility": "Cơ sở vật chất",
     "others": "Khác",
+    "SCREEN": "Màn hình",
+    "CAMERA": "Camera",
+    "FEATURES": "Tính năng",
+    "BATTERY": "Pin",
+    "PERFORMANCE": "Hiệu năng",
+    "STORAGE": "Bộ nhớ",
+    "DESIGN": "Thiết kế",
+    "PRICE": "Giá cả",
+    "GENERAL": "Tổng quan",
+    "SER&ACC": "Dịch vụ & Phụ kiện",
 }
 EXAMPLES = [
     "Giảng viên dạy rất dễ hiểu và nhiệt tình.",
@@ -46,6 +56,19 @@ EXAMPLES = [
     "Hay thật đấy, đăng ký môn mà web sập cả ngày.",
     "thay day rat de hieu nhung bai tap hoi nhieu",
     "Thầy giảng bài ok lắm mn, ko bị chán :)",
+    "Cô dạy rất nhiệt tình và dễ hiểu, nhưng phòng học quá nóng và quạt bị hỏng.",
+    "Giảng viên tận tâm, còn giáo trình hơi khó hiểu và bài tập nhiều quá.",
+]
+ABSA_EXAMPLES = [
+    "Cô dạy rất nhiệt tình và dễ hiểu, nhưng phòng học quá nóng và quạt bị hỏng.",
+    "Giảng viên tận tâm, còn giáo trình hơi khó hiểu và bài tập nhiều quá.",
+    "Giảng viên dạy rất dễ hiểu và nhiệt tình.",
+    "Phòng học nóng quá, quạt thì hỏng hết.",
+]
+VISFD_EXAMPLES = [
+    "Pin trâu, chụp ảnh đẹp, màn hình sắc nét nhưng giá hơi cao và máy chơi game hơi nóng.",
+    "Thiết kế đẹp, bộ nhớ rộng, nhân viên tư vấn nhiệt tình, mỗi tội pin tụt hơi nhanh.",
+    "Màn hình mượt, hiệu năng ổn trong tầm giá, loa nghe hơi nhỏ.",
 ]
 
 
@@ -167,11 +190,16 @@ def load_models(args: argparse.Namespace) -> Dict[str, Any]:
         bundle["status"]["phobert"] = f"Local (`{phobert_path.as_posix()}`)"
 
     absa_path = Path(args.absa_ckpt)
+    mt_path = Path("models/checkpoints/absa_multitask.pt")
+    if args.absa_ckpt == "models/checkpoints/absa.pt" and mt_path.exists():
+        absa_path = mt_path
     if absa_path.exists():
         from src.models.absa_model import load_absa_for_inference
 
-        bundle["absa"] = load_absa_for_inference(str(absa_path), device)
-        bundle["status"]["absa"] = f"Local (`{absa_path.as_posix()}`)"
+        a_pack = load_absa_for_inference(str(absa_path), device)
+        bundle["absa"] = a_pack
+        arch_tag = "Multi-Task v2" if a_pack[2].get("arch", "cls") == "multitask" else "v1"
+        bundle["status"]["absa"] = f"Local {arch_tag} (`{absa_path.as_posix()}`)"
 
     # 4. Fallback HuggingFace Hub nếu thiếu PhoBERT hoặc ABSA local
     need_phobert = bundle["phobert"] is None
@@ -288,15 +316,35 @@ def build_demo(bundle: Dict[str, Any]) -> gr.Blocks:
 
     def analyze_aspects(text: str):
         if absa_pack is None or not text or not text.strip():
-            return []
+            return [], ""
         a_model, a_tok, a_cfg = absa_pack
-        pred, probs = predict_aspects(a_model, a_tok, a_cfg, [clean_word_keep_punct(text)], device)
-        rows = [
-            [VI_TOPICS.get(asp, asp), VI_STATES[ASPECT_STATES[int(s)]], round(float(probs[0, j, int(s)]), 3)]
-            for j, (asp, s) in enumerate(zip(a_cfg["aspects"], pred[0]))
-            if int(s) > 0
-        ]
-        return rows or [["(không phát hiện khía cạnh nào)", "", ""]]
+        pred, probs, details = predict_aspects(
+            a_model, a_tok, a_cfg, [clean_word_keep_punct(text)], device, return_details=True
+        )
+        kw_batch = details.get("keywords")
+        rows = []
+        for j, (asp, s) in enumerate(zip(a_cfg["aspects"], pred[0])):
+            if int(s) > 0:
+                kw_str = "–"
+                if kw_batch and kw_batch[0] and j < len(kw_batch[0]) and kw_batch[0][j]:
+                    kw_str = ", ".join(f"{w} ({wt:.2f})" for w, wt in kw_batch[0][j])
+                rows.append([
+                    VI_TOPICS.get(asp, asp),
+                    VI_STATES[ASPECT_STATES[int(s)]],
+                    round(float(probs[0, j, int(s)]), 3),
+                    kw_str,
+                ])
+        n_found = len(rows)
+        if not rows:
+            rows = [["(không phát hiện khía cạnh nào)", "", "", "–"]]
+
+        summary = f"**Số khía cạnh phát hiện:** {n_found}"
+        sent_probs = details.get("sent_probs")
+        if sent_probs is not None and a_cfg.get("mode", "vsfc_topic") != "visfd":
+            sp = sent_probs[0]
+            s_idx = int(sp.argmax())
+            summary += f" | **Cảm xúc tổng thể (nhánh phụ trợ):** {VI_LABELS[s_idx]} ({float(sp[s_idx]) * 100:.1f}%)"
+        return rows, summary
 
     status_md = (
         "# Phân tích cảm xúc văn bản tiếng Việt — Nhóm 18\n"
@@ -340,14 +388,17 @@ def build_demo(bundle: Dict[str, Any]) -> gr.Blocks:
             with gr.Tab("Theo chủ đề (ABSA)"):
                 inp2 = gr.Textbox(label="Nhập phản hồi", lines=3)
                 table = gr.Dataframe(
-                    headers=["Chủ đề / khía cạnh", "Cảm xúc", "Độ tin cậy"],
+                    headers=["Chủ đề / khía cạnh", "Cảm xúc", "Độ tin cậy", "Từ khóa nổi bật (Attention)"],
                     interactive=False,
                 )
+                absa_summary_md = gr.Markdown()
                 analyze_btn2 = gr.Button("Phân tích khía cạnh", variant="primary")
-                analyze_btn2.click(fn=analyze_aspects, inputs=inp2, outputs=table)
-                inp2.submit(fn=analyze_aspects, inputs=inp2, outputs=table)
-                inp2.input(fn=lambda: [], inputs=None, outputs=table)
-                gr.Examples(EXAMPLES[:4], inputs=inp2)
+                absa_outputs = [table, absa_summary_md]
+                analyze_btn2.click(fn=analyze_aspects, inputs=inp2, outputs=absa_outputs)
+                inp2.submit(fn=analyze_aspects, inputs=inp2, outputs=absa_outputs)
+                inp2.input(fn=lambda: ([], ""), inputs=None, outputs=absa_outputs)
+                tab_examples = VISFD_EXAMPLES if absa_pack[2].get("mode") == "visfd" else ABSA_EXAMPLES
+                gr.Examples(tab_examples, inputs=inp2)
 
     return demo
 

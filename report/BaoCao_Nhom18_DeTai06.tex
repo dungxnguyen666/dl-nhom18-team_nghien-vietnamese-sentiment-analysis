@@ -1,0 +1,659 @@
+% !TeX program = xelatex
+% ============================================================================
+% Báo cáo cuối kỳ -- Bài tập lớn Học sâu -- Nhóm 18 -- Đề tài 06
+% Chuẩn template chính thức ACL (acl-org/acl-style-files hoặc ACL trên Overleaf).
+%
+% HƯỚNG DẪN BIÊN DỊCH TRÊN OVERLEAF:
+%   1. Mở template chính thức "Association for Computational Linguistics (ACL)"
+%      trên Overleaf (có sẵn acl.sty và acl_natbib.bst), hoặc tải acl.sty &
+%      acl_natbib.bst từ https://github.com/acl-org/acl-style-files.
+%   2. Vào Menu -> Compiler -> chọn XeLaTeX (bắt buộc cho tiếng Việt).
+%   3. Tải lên: BaoCao_Nhom18_DeTai06.tex, references.bib,
+%      và thư mục figures/ (bắt buộc có figures/confusion_matrices.png).
+%   4. Điền Họ tên + MSSV (dòng 53-55), link W&B (dòng 77), và mục Khai báo AI.
+%   5. Xuất PDF đặt tên: Nhom18_DeTai06.pdf (nội dung chính Mục 1-9 <= 8 trang;
+%      Limitations, Đóng góp thành viên, Khai báo AI, References, Appendix
+%      KHÔNG tính vào giới hạn 8 trang).
+% ============================================================================
+\documentclass[11pt]{article}
+
+% Chế độ chính thức không ẩn danh theo yêu cầu giảng viên
+\usepackage[final]{acl}
+
+% Hỗ trợ tiếng Việt chuẩn trên XeLaTeX, giữ nguyên font Times của ACL
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Termes}
+\setsansfont{TeX Gyre Heros}
+\setmonofont[Scale=0.84]{DejaVu Sans Mono}
+\usepackage[vietnamese]{babel}
+\usepackage{microtype}
+\usepackage{xurl}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{fancyvrb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+
+% Tối ưu căn dòng 2 cột tiếng Việt: phân bổ đều khoảng trắng, cho phép ngắt URL/mã và từ tiếng Anh dài
+\tolerance=800
+\emergencystretch=3em
+\hfuzz=0.5pt
+\expandafter\def\expandafter\UrlBreaks\expandafter{\UrlBreaks\do\/\do\_\do\-\do\.\do\=}
+
+\AtBeginDocument{%
+  \renewcommand{\abstractname}{Tóm tắt}%
+  \renewcommand{\tablename}{Bảng}%
+  \renewcommand{\figurename}{Hình}%
+  \renewcommand{\refname}{Tài liệu tham khảo}%
+  \hyphenation{
+    Hug-ging-Face Trans-for-mer RDR-Seg-men-ter Vn-Core-NLP safe-ten-sors
+    check-point val-i-da-tion em-bed-ding em-bed-dings pre-trained
+    at-ten-tion to-ken-iz-er heu-ris-tic con-fu-sion pre-ci-sion
+    ab-la-tion base-line lo-gis-tic re-gres-sion Re-gres-sion Pre-ci-sion
+    Clas-si-fi-er Text-Clean-er Vi-To-ken-iz-er col-on-smile soft-max
+    sub-word drop-out war-mup pa-tience bi-gram uni-gram
+  }%
+}
+
+\setlist[itemize]{leftmargin=*,nosep,topsep=2pt}
+\setlist[enumerate]{leftmargin=*,nosep,topsep=2pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+% Lệnh tô màu token theo trọng số attention cho trực quan hóa (Mục 7)
+\newcommand{\attn}[2]{\colorbox{red!#1}{\strut #2}}
+
+\title{Phân tích cảm xúc phản hồi sinh viên tiếng Việt:\\So sánh TF-IDF, BiLSTM và PhoBERT trên UIT-VSFC}
+
+\author{
+  \textbf{Nguyễn Tiến Dũng (TV1)} \\ MSSV: 24022301 \And
+  \textbf{Hoàng Quốc Hùng (TV2)} \\ MSSV: 24022343 \And
+  \textbf{Nguyễn Duy Hưng (TV3)} \\ MSSV: 24022349 \AND
+  {\normalfont Bài tập lớn Học sâu -- Nhóm 18 -- Đề tài 06}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Chúng tôi xây dựng và so sánh ba mô hình phân loại cảm xúc ba lớp (Tiêu cực, Trung tính, Tích cực) trên bộ phản hồi sinh viên UIT-VSFC: TF-IDF kết hợp hồi quy logistic, BiLSTM với embedding PhoW2V và attention pooling, và PhoBERT-base-v2 được tinh chỉnh. Ba mô hình dùng chung một bộ dữ liệu đã tiền xử lý, cùng cách xử lý mất cân bằng lớp và cùng độ đo. PhoBERT đạt Macro-F1 \textbf{83,94 $\pm$ 1,10} trên tập kiểm thử, cao hơn BiLSTM (75,08 $\pm$ 0,59) và TF-IDF (72,29). Phần lớn khoảng cách giữa các mô hình đến từ lớp Trung tính, lớp chỉ chiếm 4\% dữ liệu huấn luyện. Hai thí nghiệm ablation cho thấy tách từ gần như không ảnh hưởng ($|\Delta\text{F1}| < 0{,}6$ điểm), trong khi bỏ dấu làm PhoBERT giảm 5,44 điểm Macro-F1, nhiều hơn hẳn BiLSTM (1,36) và TF-IDF (0,45). Chúng tôi mở rộng bài toán sang phân tích cảm xúc theo chủ đề bằng học đa nhiệm trên PhoBERT (pair-F1 83,13), phân tích lỗi của cả ba mô hình và xây dựng demo web bằng Gradio.
+
+\vspace{4pt}
+{\raggedright\footnotesize
+\noindent\textbf{Mã nguồn:} \url{https://github.com/dungxnguyen666/dl-nhom18-team_nghien-vietnamese-sentiment-analysis}\\
+\textbf{Trọng số:} \url{https://huggingface.co/HQH56/phobert-base-v2-vsfc}\\
+\textbf{Log W\&B:} \url{https://wandb.ai/duyhungwp-kh-ng-c-/dl-nhom18-topic6-sentiment}\par}
+\end{abstract}
+
+% ============================================================================
+\section{Giới thiệu}
+\label{sec:intro}
+
+Phản hồi của sinh viên về giảng viên, chương trình và cơ sở vật chất là nguồn thông tin quan trọng để cải thiện chất lượng đào tạo, nhưng số lượng lớn khiến việc đọc thủ công tốn kém. Phân tích cảm xúc tự động giúp tổng hợp nhanh mức độ hài lòng và phát hiện các vấn đề tiêu cực. Với tiếng Việt, bài toán có thêm ba khó khăn đặc thù: từ ghép gồm nhiều âm tiết nên cần tách từ; văn bản trên mạng thường viết không dấu hoặc dùng teencode; và trong dữ liệu thực tế, câu trung tính rất hiếm nên mô hình dễ bỏ qua lớp này.
+
+\paragraph{Phát biểu bài toán.}
+Cho đầu vào là một câu hoặc đoạn bình luận tiếng Việt $x$:
+\begin{itemize}
+  \item \textbf{Bài toán chính (phân loại cảm xúc):} dự đoán nhãn cảm xúc $y \in \{$0: Tiêu cực, 1: Trung tính, 2: Tích cực$\}$ kèm phân phối xác suất $\mathbf{p} \in \mathbb{R}^3$.
+  \item \textbf{Bài toán mở rộng (ABSA):} với $N$ chủ đề\slash khía cạnh xác định trước, dự đoán tập các cặp (chủ đề, cảm xúc) thông qua $N$ nhánh phân loại, mỗi nhánh dự đoán 4 trạng thái $\{$0: None, 1: Tiêu cực, 2: Trung tính, 3: Tích cực$\}$.
+\end{itemize}
+
+\paragraph{Đóng góp của báo cáo.}
+\begin{enumerate}
+  \item Cài đặt ba mô hình đại diện cho ba thế hệ phương pháp (đặc trưng thưa, mạng hồi quy với embedding tĩnh, mô hình ngôn ngữ tiền huấn luyện) trên \textbf{cùng một pipeline} dữ liệu, cùng trọng số lớp và cùng tiêu chí chọn mô hình, đảm bảo so sánh công bằng.
+  \item Thực hiện hai thí nghiệm ablation trên \textbf{cả ba} mô hình: (i) tách từ so với âm tiết, (ii) có dấu so với không dấu.
+  \item Mở rộng sang phân tích cảm xúc theo chủ đề (ABSA) bằng học đa nhiệm trên một encoder PhoBERT dùng chung.
+  \item Phân tích lỗi định lượng và định tính, trực quan hóa trọng số attention và xây dựng demo web bằng Gradio.
+\end{enumerate}
+
+% ============================================================================
+\section{Các nghiên cứu liên quan}
+\label{sec:related}
+
+\paragraph{Dữ liệu.}
+UIT-VSFC \citep{nguyen2018uitvsfc} gồm hơn 16 nghìn câu phản hồi sinh viên, mỗi câu được gán một nhãn cảm xúc và một nhãn chủ đề. Đây là bộ dữ liệu chuẩn cho phân tích cảm xúc tiếng Việt trong lĩnh vực giáo dục. UIT-ViSFD \citep{lucphan2021sa2sl} là bộ đánh giá điện thoại có nhãn khía cạnh, dùng cho ABSA tiếng Việt.
+
+\paragraph{Biểu diễn từ và mạng hồi quy.}
+LSTM \citep{hochreiter1997long} và BiLSTM \citep{graves2005framewise} là kiến trúc phổ biến cho phân loại văn bản trước thời kỳ Transformer, thường được kết hợp với attention \citep{bahdanau2015neural} để gộp chuỗi trạng thái ẩn thành vector câu. Với tiếng Việt, PhoW2V \citep{tuan-nguyen-etal-2020-pilot} cung cấp vector Word2Vec 300 chiều ở cả mức từ và mức âm tiết, huấn luyện trên 20GB văn bản.
+
+\paragraph{Mô hình tiền huấn luyện.}
+PhoBERT \citep{nguyen-tuan-nguyen-2020-phobert} là mô hình đơn ngữ quy mô lớn đầu tiên cho tiếng Việt, theo kiến trúc RoBERTa \citep{liu2019roberta} và được tiền huấn luyện trên văn bản đã tách từ. Phiên bản \nolinkurl{phobert-base-v2} được huấn luyện trên khoảng 140GB văn bản.
+
+\paragraph{ABSA và học đa nhiệm.}
+ABSA được chuẩn hóa từ SemEval-2014 \citep{pontiki2014semeval}. Học đa nhiệm \citep{caruana1997multitask} chia sẻ biểu diễn giữa các tác vụ liên quan; ở đây mỗi chủ đề\slash khía cạnh là một tác vụ phân loại dùng chung encoder.
+
+% ============================================================================
+\section{Dữ liệu và tiền xử lý}
+\label{sec:data}
+
+\subsection{Tập dữ liệu UIT-VSFC}
+\label{sec:vsfc}
+
+Chúng tôi dùng bản UIT-VSFC trên HuggingFace (\nolinkurl{tridm/UIT-VSFC}) với cách chia train\slash val\slash test gốc. Bảng~\ref{tab:label-dist} cho thấy dữ liệu mất cân bằng nặng: lớp Trung tính chỉ chiếm 4,0\% tập huấn luyện.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\toprule
+Tập & Số câu & Tiêu cực & Trung tính & Tích cực \\
+\midrule
+Train & 11.426 & 5.325 (46,6\%) & 458 (4,0\%) & 5.643 (49,4\%) \\
+Val   & 1.583  & 705 (44,5\%)   & 73 (4,6\%)  & 805 (50,9\%)   \\
+Test  & 3.166  & 1.409 (44,5\%) & 167 (5,3\%) & 1.590 (50,2\%) \\
+\bottomrule
+\end{tabular}
+\caption{Phân bố nhãn cảm xúc trên tập UIT-VSFC.}
+\label{tab:label-dist}
+\end{table}
+
+Mỗi câu thuộc một trong bốn chủ đề. Trên tập huấn luyện: giảng viên (\textit{lecturer}) 71,5\%, chương trình (\textit{program}) 19,3\%, khác (\textit{others}) 4,9\%, cơ sở vật chất (\textit{facility}) 4,3\%. Phân bố cảm xúc khác nhau rõ rệt giữa các chủ đề: 95,4\% câu về cơ sở vật chất là Tiêu cực, trong khi câu Trung tính tập trung ở chủ đề \textit{others} (28,6\% so với 2,3\% ở \textit{lecturer}).
+
+Các đặc điểm dữ liệu gốc ảnh hưởng tới thiết kế tiền xử lý: (i) toàn bộ câu đã viết thường và tách dấu câu; (ii) biểu tượng cảm xúc đã mã hóa thành từ như \texttt{colonsmile}, \texttt{colonsad}, \texttt{doubledot} ($\approx 0{,}8\%$ số câu); (iii) câu ngắn, trung bình 9,6 từ sau tách từ ($\text{P95} = 24$, $\text{P99} = 39$) và 12,7 âm tiết ($\text{P99} = 48$), nên ngưỡng 100 token (BiLSTM) và 128 subword (PhoBERT) bao phủ gần như toàn bộ dữ liệu.
+
+\subsection{Pipeline tiền xử lý}
+\label{sec:preprocessing}
+
+Toàn bộ tiền xử lý nằm trong \nolinkurl{src/preprocessing/cleaner.py} và chỉ chạy một lần bằng \nolinkurl{data/prepare_dataset.py}: (1) chuẩn hóa Unicode NFC; (2) xóa URL và thẻ HTML; (3) thay emoji và mã biểu tượng (20 mục, gồm các mã của VSFC như \texttt{colonsmile}) bằng token \texttt{tích\_cực} hoặc \texttt{tiêu\_cực}; (4) chuẩn hóa teencode bằng từ điển 35 mục (ví dụ \textit{ko} $\rightarrow$ \textit{không}, \textit{đc} $\rightarrow$ \textit{được}, \textit{sv} $\rightarrow$ \textit{sinh viên}, \textit{gv} $\rightarrow$ \textit{giảng viên}); (5) viết thường, xóa ký tự đặc biệt (bản cho PhoBERT giữ lại \texttt{. , ! ? ; :}); (6) tách từ bằng PyVi (\textit{giáo trình} $\rightarrow$ \textit{giáo\_trình}); (7) với cột không dấu, bỏ dấu thanh và đổi \textit{đ} $\rightarrow$ \textit{d} \textbf{sau} khi tách từ để giữ nguyên ranh giới từ. Bảng~\ref{tab:text-cols} tóm tắt năm cột đầu ra dùng chung cho cả nhóm.
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabularx}{\textwidth}{llL}
+\toprule
+Cột & Dùng cho & Ví dụ \\
+\midrule
+\texttt{raw\_text} & Hiển thị, phân tích lỗi & \textit{thầy nhiệt tình , quan tâm tới sinh viên .} \\
+\texttt{clean\_word\_nopunct} & TF-IDF, BiLSTM & \textit{thầy nhiệt\_tình quan\_tâm tới sinh\_viên} \\
+\texttt{clean\_word\_keep\_punct} & PhoBERT, ABSA & \textit{thầy nhiệt\_tình , quan\_tâm tới sinh\_viên .} \\
+\texttt{clean\_syllable} & Ablation 1 & \textit{thầy nhiệt tình quan tâm tới sinh viên} \\
+\texttt{clean\_no\_accent} & Ablation 2 & \textit{thay nhiet\_tinh quan\_tam toi sinh\_vien} \\
+\bottomrule
+\end{tabularx}
+\caption{Các phiên bản văn bản sau tiền xử lý được lưu cố định trong \nolinkurl{data/processed/}.}
+\label{tab:text-cols}
+\end{table*}
+
+% ============================================================================
+\section{Phương pháp}
+\label{sec:method}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=6.5mm, inner sep=3.5pt},
+  inp/.style={box, fill=gray!12},
+  mod/.style={box, fill=blue!8},
+  attnbox/.style={box, fill=orange!12},
+  outbox/.style={box, fill=green!10},
+  arr/.style={-{Stealth[length=2mm]}, semithick},
+  node distance=4.5mm
+]
+% --- (a) BiLSTM + PhoW2V + Attention ---
+\node[inp, minimum width=4.6cm] (b1) {\texttt{clean\_word\_nopunct}\\$(w_1, \dots, w_T)$, $T \le 100$};
+\node[mod, below=of b1, minimum width=4.6cm] (b2) {Embedding PhoW2V (300d) + Dropout (0,3)};
+\node[mod, below=of b2, minimum width=4.6cm] (b3) {BiLSTM 2 tầng (128d/chiều, \texttt{pack\_padded})\\$\mathbf{h}_t = [\overrightarrow{\mathbf{h}}_t ; \overleftarrow{\mathbf{h}}_t] \in \mathbb{R}^{256}$};
+\node[attnbox, below=of b3, minimum width=4.6cm] (b4) {Masked Additive Attention\\$\mathbf{s} = \sum_t \alpha_t \mathbf{h}_t$ (mask \texttt{<pad>} $= -\infty$)};
+\node[outbox, below=of b4, minimum width=4.6cm] (b5) {Dropout + Linear $\rightarrow$ Softmax (3 lớp)};
+
+\draw[arr] (b1) -- (b2);
+\draw[arr] (b2) -- (b3);
+\draw[arr] (b3) -- (b4);
+\draw[arr] (b4) -- (b5);
+\node[below=3mm of b5, font=\footnotesize\bfseries] (capA) {(a) BiLSTM + PhoW2V + Masked Attention};
+
+% --- (b) PhoBERT & ABSA Multi-task ---
+\node[inp, anchor=north west, minimum width=7.4cm] (p1) at ([xshift=1.1cm]b1.north east) {\texttt{clean\_word\_keep\_punct} (BPE subword, $L \le 128$)};
+\node[mod, below=7.5mm of p1, minimum width=7.4cm] (p2) {Encoder \texttt{vinai/phobert-base-v2} (12 tầng, 768d)};
+\node[attnbox, below=7.5mm of p2, minimum width=7.4cm] (p3) {Biểu diễn token \texttt{<s>} ($\mathbf{h}_{\text{CLS}} \in \mathbb{R}^{768}$) + Dropout (0,1)};
+
+\node[outbox, anchor=south west, minimum width=3.3cm] (p4a) at (p3.west |- b5.south) {\textbf{Phân loại 3 lớp}\\Linear ($768 \rightarrow 3$)\\Softmax $\mathbf{p} \in \mathbb{R}^3$};
+\node[outbox, anchor=south east, minimum width=3.7cm] (p4b) at (p3.east |- b5.south) {\textbf{Mở rộng ABSA đa nhiệm}\\4 đầu Linear ($768 \rightarrow 4 \times 4$)\\4 chủ đề $\times$ 4 trạng thái};
+
+\draw[arr] (p1) -- (p2);
+\draw[arr] (p2) -- (p3);
+\draw[arr] (p3.south) -- ($(p3.south)!0.5!(p3.south |- p4a.north)$) -| (p4a.north);
+\draw[arr] (p3.south) -- ($(p3.south)!0.5!(p3.south |- p4b.north)$) -| (p4b.north);
+\node[font=\footnotesize\bfseries] at (p3 |- capA) {(b) PhoBERT-base-v2 (Cảm xúc 3 lớp \& ABSA đa nhiệm)};
+\end{tikzpicture}
+\caption{Kiến trúc hai nhánh mô hình học sâu được nhóm cài đặt: (a) BiLSTM hai tầng với PhoW2V và masked attention pooling; (b) PhoBERT-base-v2 dùng chung encoder cho phân loại cảm xúc 3 lớp và mở rộng ABSA đa nhiệm 4 chủ đề.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{TF-IDF + Logistic Regression}
+\label{sec:tfidf}
+
+Văn bản được biểu diễn bằng TF-IDF trên unigram và bigram (tối đa 10.000 đặc trưng, tần suất $1 + \log \text{tf}$). Bộ vector hóa chỉ được fit trên tập huấn luyện để tránh rò rỉ thông tin. Bộ phân loại là hồi quy logistic đa lớp ($C = 1$, \nolinkurl{class_weight='balanced'}).
+
+\subsection{BiLSTM với embedding PhoW2V}
+\label{sec:bilstm}
+
+\paragraph{Từ điển và embedding.}
+Từ điển xây trên tập huấn luyện với hai chỉ số đặc biệt \texttt{<pad>} $= 0$ và \texttt{<unk>} $= 1$; ở mức từ có 3.734 token. Ma trận embedding 300 chiều được khởi tạo từ PhoW2V \citep{tuan-nguyen-etal-2020-pilot} theo ba trường hợp: (i) có trong PhoW2V thì lấy trực tiếp (3.172 token); (ii) từ ghép không có trong PhoW2V thì lấy trung bình vector các âm tiết thành phần (237 token); (iii) còn lại khởi tạo ngẫu nhiên $\mathcal{N}(0, 0{,}1^2)$ (325 token). Độ phủ đạt 91,3\% ở mức từ và 86,8\% ở mức âm tiết. Embedding tiếp tục được cập nhật khi huấn luyện.
+
+\paragraph{Kiến trúc.}
+Như minh họa ở Hình~\ref{fig:arch}(a), embedding đi qua dropout rồi vào BiLSTM hai tầng \citep{hochreiter1997long,graves2005framewise}, 128 chiều ẩn mỗi hướng, cho $\mathbf{h}_t \in \mathbb{R}^{256}$. Mô hình dùng masking ở hai mức: đóng gói chuỗi theo độ dài thực (\nolinkurl{pack_padded_sequence}) ở tầng LSTM, và loại vị trí đệm khỏi softmax trong attention cộng \citep{bahdanau2015neural}:
+\begin{align}
+u_t &= \mathbf{v}^\top \tanh(\mathbf{W}\mathbf{h}_t + \mathbf{b}), \quad u_t = -\infty \text{ nếu } w_t = \text{\texttt{<pad>}}, \\
+\alpha_t &= \operatorname{softmax}_t(u_t), \qquad \mathbf{s} = \sum_{t=1}^{T} \alpha_t \mathbf{h}_t.
+\end{align}
+Vector $\mathbf{s}$ đi qua dropout và lớp tuyến tính ra 3 lớp. Chúng tôi cài thêm ba cách gộp khác để đối chiếu: trung bình có mask, cực đại có mask và trạng thái ẩn cuối hai chiều. Mô hình mức từ có khoảng 2,02 triệu tham số (1,12 triệu thuộc embedding).
+
+\subsection{PhoBERT}
+\label{sec:phobert}
+
+Chúng tôi tinh chỉnh \nolinkurl{vinai/phobert-base-v2} \citep{nguyen-tuan-nguyen-2020-phobert} ($\approx 135$ triệu tham số) trên cột \nolinkurl{clean_word_keep_punct} (Hình~\ref{fig:arch}(b)). Vector token \texttt{<s>} ở tầng cuối đi qua dropout 0,1 và lớp tuyến tính ra 3 lớp. Câu được đệm động theo batch, cắt ở 128 subword.
+
+\subsection{Mở rộng: phân tích cảm xúc theo chủ đề (ABSA)}
+\label{sec:absa}
+
+UIT-VSFC gán mỗi câu một chủ đề và một cảm xúc, nên bài toán dự đoán cặp \textbf{(chủ đề, cảm xúc)} được mô hình hóa theo học đa nhiệm \citep{caruana1997multitask}: một encoder PhoBERT dùng chung và $M=4$ đầu phân loại ứng với 4 chủ đề, mỗi đầu dự đoán 4 trạng thái (None, Tiêu cực, Trung tính, Tích cực). Chủ đề của câu mang nhãn cảm xúc tương ứng, 3 chủ đề còn lại là None. Khi giải mã, chủ đề được chọn theo $\arg\max_j \allowbreak (1 - p_{j,\text{None}})$, sau đó cảm xúc là lớp lớn nhất trong 3 trạng thái còn lại của đầu đó. Mã nguồn cũng cài sẵn chế độ đa khía cạnh cho UIT-ViSFD \citep{lucphan2021sa2sl} nhưng chưa thực nghiệm.
+
+\subsection{Hàm mất mát}
+\label{sec:loss}
+
+Để xử lý mất cân bằng lớp (Trung tính chỉ chiếm 4,0\%), cả ba mô hình phân loại 3 lớp dùng hàm mất mát Cross-Entropy có trọng số:
+\begin{equation}
+\mathcal{L}_{\text{CE}} = -\frac{1}{B}\sum_{i=1}^{B} w_{y_i} \log p_{i, y_i}, \qquad w_c = \frac{N}{K \cdot N_c},
+\end{equation}
+trong đó $N$ là số mẫu huấn luyện, $K = 3$ là số lớp và $N_c$ là số mẫu lớp $c$, cho $\mathbf{w} = (0{,}715;\allowbreak\ 8{,}316;\allowbreak\ 0{,}675)$. Với mô hình ABSA đa nhiệm, hàm mất mát là trung bình Cross-Entropy trên $M = 4$ nhánh chủ đề:
+\begin{equation}
+\mathcal{L}_{\text{ABSA}} = \frac{1}{M}\sum_{j=1}^{M} \mathcal{L}_{\text{CE}}^{(j)}\big(\mathbf{z}^{(j)}, y^{(j)}; \tilde{\mathbf{w}}^{(j)}\big),
+\end{equation}
+với trọng số từng nhánh $\tilde{w}_{j,s} = \allowbreak \min(w_{j,s}, 10{,}0)$ để tránh lớp hiếm gây mất ổn định khi trạng thái None chiếm đa số.
+
+\subsection{Phân tách phần tự cài đặt và mã nguồn có sẵn}
+\label{sec:impl-split}
+
+Bảng~\ref{tab:impl-split} nêu rõ ranh giới giữa các thành phần do nhóm tự cài đặt và các thư viện\slash mô hình tiền huấn luyện được sử dụng lại.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\begin{tabularx}{\linewidth}{lL}
+\toprule
+Loại & Thành phần cụ thể \\
+\midrule
+\textbf{Nhóm tự cài đặt} &
+  Bộ tiền xử lý \texttt{Vietnamese\allowbreak TextCleaner} và script xuất 5 cột (\texttt{cleaner.py}, \nolinkurl{prepare_dataset.py});
+  xây từ điển, nạp\slash ghép âm tiết PhoW2V, kiến trúc \texttt{BiLSTM} với \nolinkurl{pack_padded_sequence} và 4 cơ chế gộp có mask (\texttt{bilstm.py});
+  lớp phân loại \texttt{PhoBERT\allowbreak Classifier}, \texttt{PhoBERTABSA}, \texttt{Multi\allowbreak AspectLoss}, hàm giải mã \nolinkurl{decode_single} và vòng lặp huấn luyện AMP\slash early stopping (\texttt{phobert.py}, \nolinkurl{absa_model.py});
+  công cụ phân tích lỗi (\nolinkurl{error_analysis.py}), CLI \texttt{train.py}\slash\texttt{evaluate.py}, giao diện \texttt{app.py}. \\
+\midrule
+\textbf{Thư viện \& Pretrained} &
+  \texttt{scikit-learn} (TF-IDF, Logistic\allowbreak Regression); \texttt{PyVi} (\texttt{ViTokenizer});
+  vector tiền huấn luyện \textbf{PhoW2V} \citep{tuan-nguyen-etal-2020-pilot};
+  encoder \textbf{\nolinkurl{vinai/phobert-base-v2}} \citep{nguyen-tuan-nguyen-2020-phobert} qua HuggingFace \texttt{transformers};
+  \texttt{PyTorch}, \texttt{Gradio}, \texttt{Weights \& Biases}. \\
+\bottomrule
+\end{tabularx}
+\caption{Phân tách thành phần nhóm tự cài đặt và thư viện\slash mô hình có sẵn.}
+\label{tab:impl-split}
+\end{table}
+
+% ============================================================================
+\section{Thiết lập thí nghiệm}
+\label{sec:setup}
+
+\paragraph{Độ đo và chọn mô hình.}
+Đánh giá bằng Accuracy, Macro-Precision, Macro-Recall và trọng tâm là \textbf{Macro-F1}, kèm F1 lớp Trung tính (F1-Neu). Dừng sớm và chọn checkpoint tốt nhất theo Macro-F1 kiểm định; mọi số liệu báo cáo đều đo trên tập kiểm thử.
+
+\paragraph{Seed, phần cứng và thời gian.}
+BiLSTM và PhoBERT (mô hình chính) chạy 3 seed (42, 43, 44), báo cáo trung bình $\pm$ độ lệch chuẩn; TF-IDF + LR gần như tất định nên chạy 1 lần; các lượt ablation của PhoBERT chạy 1 seed do giới hạn GPU.
+\begin{itemize}
+  \item \textbf{TF-IDF + LR:} chạy trên CPU, huấn luyện và đánh giá dưới 2 giây.
+  \item \textbf{BiLSTM:} chạy trên CPU, khoảng 40--90 giây\slash epoch (trung bình $\approx 10$--15 phút cho một lượt chạy đến khi dừng sớm).
+  \item \textbf{PhoBERT \& ABSA:} chạy với mixed precision \texttt{fp16} (5 epoch) trên GPU RTX 3050 Laptop 4GB (log W\&B: trung bình 76,6 giây\slash epoch, tổng $\approx 6{,}4$ phút với PhoBERT; 71,9 giây\slash epoch, tổng $\approx 6{,}0$ phút với ABSA) và trên GPU Tesla T4 (Google Colab) cho các lượt đa seed và ablation ($\approx 2$--4 phút\slash lượt chạy).
+\end{itemize}
+BiLSTM dùng bộ tối ưu Adam \citep{kingma2015adam}, còn PhoBERT\slash ABSA dùng AdamW \citep{loshchilov2019decoupled}. Bảng~\ref{tab:hparams} tóm tắt các siêu tham số.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\begin{tabularx}{\linewidth}{lLL}
+\toprule
+Tham số & BiLSTM & PhoBERT / ABSA \\
+\midrule
+Tối ưu & Adam, lr $10^{-3}$ & AdamW, lr $2 \times 10^{-5}$, wd 0,01, warmup 10\% \\
+Batch size & 32 & 32 \\
+Epoch / patience & 15 / 3 & 5 / 2 \\
+Dropout & 0,3 & 0,1 \\
+Cắt gradient & 5,0 & 1,0 \\
+Độ dài tối đa & 100 token & 128 subword \\
+\bottomrule
+\end{tabularx}
+\caption{Siêu tham số huấn luyện của BiLSTM và PhoBERT / ABSA.}
+\label{tab:hparams}
+\end{table}
+
+% ============================================================================
+\section{Kết quả và thí nghiệm Ablation}
+\label{sec:results}
+
+\subsection{Kết quả chính}
+\label{sec:main-results}
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+Mô hình & Acc & Macro-P & Macro-R & \textbf{Macro-F1} & F1-Neu \\
+\midrule
+TF-IDF + LR & 86,92 & 71,20 & 74,37 & 72,29 & 36,01 \\
+BiLSTM + PhoW2V (attention) & 88,39 $\pm$ 0,65 & 73,98 $\pm$ 0,74 & 77,00 $\pm$ 1,79 & 75,08 $\pm$ 0,59 & 42,49 $\pm$ 2,46 \\
+PhoBERT-base-v2 & \textbf{93,89 $\pm$ 0,11} & \textbf{85,68 $\pm$ 0,52} & \textbf{82,65 $\pm$ 1,96} & \textbf{83,94 $\pm$ 1,10} & \textbf{60,67 $\pm$ 3,38} \\
+\bottomrule
+\end{tabular}
+\caption{Kết quả trên tập kiểm thử UIT-VSFC (\%). Trung bình $\pm$ độ lệch chuẩn qua 3 seed với BiLSTM và PhoBERT.}
+\label{tab:main-results}
+\end{table*}
+
+Bảng~\ref{tab:main-results} cho thấy PhoBERT vượt BiLSTM 8,9 điểm và TF-IDF 11,7 điểm Macro-F1. Khoảng cách chủ yếu đến từ lớp Trung tính: F1 hai lớp Tiêu cực và Tích cực đều trên 89\% ở cả ba mô hình (PhoBERT đều đạt 95,6\%; BiLSTM 90,8\% và 92,0\%), trong khi F1 lớp Trung tính chỉ đạt 36\% (TF-IDF), 42\% (BiLSTM) và 61\% (PhoBERT). Hai mô hình cơ sở có Macro-Recall cao hơn Macro-Precision do trọng số lớp lớn khiến chúng đoán Trung tính nhiều nhưng độ chính xác chỉ 30--36\%; ngược lại PhoBERT chính xác hơn nhưng bỏ sót nhiều câu Trung tính (Mục~\ref{sec:error}). Độ lệch chuẩn của PhoBERT (1,10) cũng đến từ lớp Trung tính (ba seed đạt 83,00; 83,68; 85,16; F1-Neu dao động 57,9--64,4). Giữ dấu câu (83,00, seed 42) hay bỏ dấu câu (82,66) chỉ lệch 0,34 điểm. Quá trình hội tụ theo từng epoch được minh họa tại Hình~\ref{fig:wandb-curves}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/wandb_phobert_curves.png}
+\caption{Đường cong train loss và validation Macro-F1 theo epoch của PhoBERT ghi nhận trên Weights \& Biases.}
+\label{fig:wandb-curves}
+\end{figure}
+
+\subsection{Ablation 1: tách từ hay âm tiết}
+\label{sec:ablation1}
+
+Mỗi cặp thí nghiệm chỉ khác ở cột đầu vào; với PhoBERT dùng \nolinkurl{clean_word_nopunct} làm mốc mức từ để phép so sánh chỉ khác bước tách từ (Bảng~\ref{tab:ablation1}). Chênh lệch ở cả ba mô hình đều dưới 0,6 điểm (với BiLSTM còn nhỏ hơn độ lệch chuẩn giữa các seed). Nguyên nhân là câu phản hồi ngắn và vốn từ hẹp quanh các cụm cố định (\textit{nhiệt tình}, \textit{dễ hiểu}): bigram âm tiết của TF-IDF đã bao phủ phần lớn từ ghép 2 âm tiết; BiLSTM tự kết hợp được âm tiết liền kề; còn BPE của PhoBERT vẫn biểu diễn được chuỗi âm tiết (chênh lệch rõ trên tập kiểm định 88,52 so với 86,29 nhưng thu hẹp trên tập kiểm thử).
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+Mô hình & Từ: Acc & Từ: Macro-F1 & Âm tiết: Acc & Âm tiết: Macro-F1 & $\Delta$F1 \\
+\midrule
+TF-IDF + LR & 86,92 & 72,29 & 86,42 & 71,85 & $-$0,44 \\
+BiLSTM + PhoW2V & 88,39 $\pm$ 0,65 & 75,08 $\pm$ 0,59 & 88,27 $\pm$ 0,45 & 75,23 $\pm$ 0,63 & $+$0,15 \\
+PhoBERT & 93,75 & 82,66 & 92,80 & 82,10 & $-$0,55 \\
+\bottomrule
+\end{tabular}
+\caption{Ablation 1 (tách từ so với âm tiết) trên tập kiểm thử UIT-VSFC (\%).}
+\label{tab:ablation1}
+\end{table*}
+
+\subsection{Ablation 2: có dấu hay không dấu}
+\label{sec:ablation2}
+
+Cột không dấu được tạo từ \nolinkurl{clean_word_nopunct}, nên mốc có dấu đều là đầu vào mức từ, không dấu câu (Bảng~\ref{tab:ablation2}). Mô hình càng phụ thuộc tri thức tiền huấn luyện càng giảm mạnh khi bỏ dấu:
+\begin{itemize}
+  \item \textbf{TF-IDF} tự học từ vựng trên miền hẹp nên gần như không giảm ($-0{,}45$).
+  \item \textbf{BiLSTM} giảm 1,36 điểm: từ điển thu từ 3.734 xuống 3.082 token, nhưng chỉ 989 token khớp trực tiếp PhoW2V (so với 3.172 khi có dấu) và 1.760 token ghép từ âm tiết không dấu như \textit{thay}, \textit{day} mang nghĩa khác trong PhoW2V.
+  \item \textbf{PhoBERT} giảm mạnh nhất ($-5{,}44$ Macro-F1; $-10{,}2$ F1-Neu) vì được tiền huấn luyện hoàn toàn trên văn bản có dấu; từ không dấu bị tách thành subword hiếm và nhập nhằng (\textit{thay} có thể là \textit{thầy}, \textit{thay} hoặc \textit{thấy}).
+\end{itemize}
+
+\begin{table*}[t]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+Mô hình & Có dấu: Macro-F1 & Không dấu: Acc & Không dấu: Macro-F1 & $\Delta$F1 & F1-Neu (có $\rightarrow$ không) \\
+\midrule
+TF-IDF + LR & 72,29 & 86,51 & 71,84 & $-$0,45 & 36,0 $\rightarrow$ 35,4 \\
+BiLSTM + PhoW2V & 75,08 $\pm$ 0,59 & 87,39 $\pm$ 0,86 & 73,72 $\pm$ 0,88 & $-$1,36 & 42,5 $\rightarrow$ 40,3 \\
+PhoBERT & 82,66 & 90,11 & 77,21 & \textbf{$-$5,44} & 57,0 $\rightarrow$ 46,9 \\
+\bottomrule
+\end{tabular}
+\caption{Ablation 2 (có dấu so với không dấu) trên tập kiểm thử (\%). BiLSTM: 3 seed; PhoBERT: 1 seed.}
+\label{tab:ablation2}
+\end{table*}
+
+\subsection{Các biến thể BiLSTM}
+\label{sec:bilstm-variants}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lccc}
+\toprule
+Biến thể & Acc & Macro-F1 & F1-Neu \\
+\midrule
+PhoW2V + attention & 88,39\scriptsize{$\pm$0,65} & 75,08\scriptsize{$\pm$0,59} & 42,49\scriptsize{$\pm$2,46} \\
+PhoW2V + mean$^\dagger$ & 88,53 & 74,36 & 39,90 \\
+PhoW2V + max$^\dagger$ & 88,53 & 74,59 & 40,75 \\
+PhoW2V + ẩn cuối$^\dagger$ & 88,12 & 73,97 & 39,89 \\
+PhoW2V đóng băng + attn & 87,34\scriptsize{$\pm$0,39} & 75,39\scriptsize{$\pm$0,33} & 45,51\scriptsize{$\pm$0,11} \\
+Ngẫu nhiên + attention & 89,56\scriptsize{$\pm$0,48} & 75,93\scriptsize{$\pm$0,64} & 43,53\scriptsize{$\pm$1,37} \\
+\bottomrule
+\end{tabular}
+\caption{Các biến thể BiLSTM mức từ trên tập kiểm thử (\%). $^\dagger$Một seed.}
+\label{tab:bilstm-variants}
+\end{table}
+
+Bảng~\ref{tab:bilstm-variants} cho thấy bốn cách gộp chỉ chênh trong khoảng 1,1 điểm (attention tốt nhất nhưng không vượt trội do câu ngắn). Đáng chú ý, embedding khởi tạo ngẫu nhiên đạt Macro-F1 cao hơn PhoW2V khoảng 0,85 điểm (dù hội tụ chậm hơn: epoch tốt nhất trung bình 9,3 so với 6,7), còn đóng băng và cập nhật PhoW2V cho kết quả tương đương (75,39 so với 75,08). Nguyên nhân là PhoW2V học từ báo chí\slash bách khoa (khác miền), từ điển nhỏ (3,7 nghìn từ) đủ để học từ đầu trên 11,4 nghìn câu, và dữ liệu chưa chuẩn hóa vị trí dấu thanh như khuyến nghị của PhoW2V.
+
+\subsection{Phân tích cảm xúc theo chủ đề (ABSA)}
+\label{sec:absa-results}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\begin{tabular}{lcc}
+\toprule
+Độ đo & Val & Test \\
+\midrule
+Pair-F1 (chủ đề và cảm xúc cùng đúng) & 85,03 & \textbf{83,13} \\
+Accuracy chủ đề & 88,76 & 87,87 \\
+Macro-F1 chủ đề & 80,77 & 79,08 \\
+Macro-F1 cảm xúc & 87,39 & 81,22 \\
+Macro-F1 TB theo chủ đề (4 trạng thái) & 68,09 & 62,78 \\
+\bottomrule
+\end{tabular}
+\caption{Kết quả mô hình ABSA đa nhiệm trên UIT-VSFC (\%).}
+\label{tab:absa}
+\end{table}
+
+Trong Bảng~\ref{tab:absa}, mô hình nhận đúng chủ đề 87,9\% số câu và đúng đồng thời cặp (chủ đề, cảm xúc) 83,13\%. Theo từng chủ đề, Macro-F1 trên 4 trạng thái đạt 74,1 với \textit{lecturer}, 62,9 với \textit{program}, nhưng chỉ 57,2 với \textit{facility} và 57,0 với \textit{others} do ít mẫu và từ vựng kém đặc trưng. So với PhoBERT riêng lẻ cùng seed (83,00), Macro-F1 cảm xúc của ABSA (81,22) thấp hơn khoảng 1,8 điểm -- đánh đổi khi chia sẻ cùng một encoder cho thêm tác vụ dự đoán chủ đề.
+
+% ============================================================================
+\section{Phân tích lỗi và trực quan hóa}
+\label{sec:error}
+
+Phân tích thực hiện trên 3.166 câu kiểm thử của ba mô hình chính (seed 42) bằng \nolinkurl{src/utils/error_analysis.py} và \nolinkurl{notebooks/02_error_analysis.ipynb}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/confusion_matrices.png}
+\caption{Confusion matrix chuẩn hóa theo hàng của ba mô hình chính (hàng: nhãn thật; cột: nhãn dự đoán).}
+\label{fig:cm}
+\end{figure*}
+
+\paragraph{Điểm nghẽn lớp Trung tính.}
+Hình~\ref{fig:cm} cho thấy PhoBERT chỉ đoán đúng 51,5\% câu Trung tính (29,9\% bị đoán thành Tích cực và 18,6\% thành Tiêu cực). Trong 119 câu cả ba mô hình cùng sai, có tới 51 câu là Trung tính (gần 1/3 tổng số câu Trung tính tập test), thường là câu mô tả có chứa từ khen như \textit{``dạy kỹ các phần quan trọng .''}, \textit{``làm được nhiều bài tập .''}.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\toprule
+Nhóm câu & Số câu & TF-IDF & BiLSTM & PhoBERT \\
+\midrule
+Toàn bộ & 3.166 & 13,1 & 11,2 & 6,2 \\
+Câu hai vế (\textit{nhưng, tuy\dots}) & 142 & 23,9 & 26,1 & 13,4 \\
+Câu còn lại & 3.024 & 12,6 & 10,5 & 5,9 \\
+Câu ngắn ($\le 5$ từ) & 310 & 19,4 & 14,5 & 9,0 \\
+Chủ đề \textit{lecturer} & 2.290 & 11,1 & 8,5 & 4,7 \\
+Chủ đề \textit{program} & 572 & 17,0 & 16,4 & 10,0 \\
+Chủ đề \textit{others} & 159 & 35,2 & 36,5 & 18,9 \\
+Chủ đề \textit{facility} & 145 & 4,1 & 4,8 & 2,1 \\
+\bottomrule
+\end{tabular}
+\caption{Tỉ lệ lỗi (\%) theo từng nhóm câu trên tập kiểm thử.}
+\label{tab:error-groups}
+\end{table}
+
+\paragraph{Tỉ lệ lỗi theo nhóm câu và lợi thế ngữ cảnh của PhoBERT.}
+Từ Bảng~\ref{tab:error-groups}: câu hai vế khen--chê có tỉ lệ lỗi gấp 1,9--2,5 lần câu thường; câu ngắn thiếu ngữ cảnh khó hơn; chủ đề \textit{others} khó nhất (28\% là Trung tính), còn \textit{facility} dễ nhất (gần như toàn Tiêu cực). Có 111 câu PhoBERT đúng trong khi cả TF-IDF và BiLSTM đều sai (41 Tiêu cực, 20 Trung tính, 50 Tích cực), đa phần đòi hỏi hiểu ngữ cảnh thay vì từ khóa rời rạc; ngược lại chỉ 50 câu TF-IDF đúng mà PhoBERT sai.
+
+\paragraph{Trực quan hóa attention.}
+Hình~\ref{fig:attn} minh họa cơ chế tập trung của tầng attention trên hai mẫu thực tế: ở ca đúng, mô hình đặt trọng số cao vào từ phủ định (\textit{không}: 0,17); ở ca sai, mô hình bị kéo lệch bởi từ tích cực cục bộ (\textit{tiếp\_thu}: 0,32) dù toàn câu mang ý kiến đóng góp\slash tiêu cực.
+
+\begin{figure}[t]
+\centering
+\footnotesize
+\fbox{\begin{minipage}{0.94\linewidth}\raggedright
+\textbf{(a) Đoán đúng} (Nhãn: Tiêu cực $\rightarrow$ BiLSTM: Tiêu cực):\\[2pt]
+\attn{8}{sinh\_viên} \attn{45}{không (0,17)} \attn{35}{tiếp\_thu} \attn{20}{kịp} \attn{8}{cũng} \attn{30}{như\_không} \attn{25}{hiểu} \attn{15}{gì}\\[5pt]
+\textbf{(b) Đoán sai} (Nhãn: Tiêu cực $\rightarrow$ BiLSTM: Tích cực):\\[2pt]
+\dots \attn{10}{trò\_chơi} \attn{8}{để} \attn{28}{dễ} \attn{70}{tiếp\_thu (0,32)}
+\end{minipage}}
+\caption{Minh họa trọng số attention của BiLSTM (màu càng đậm tương ứng trọng số càng lớn): (a) bắt đúng từ phủ định; (b) bám quá mạnh vào từ tích cực cục bộ.}
+\label{fig:attn}
+\end{figure}
+
+\paragraph{Ví dụ đầu ra và nhiễu nhãn.}
+Bảng~\ref{tab:qualitative} đối chiếu các ca tiêu biểu (gồm câu ngữ cảnh phức tạp, hai vế đối lập, trung tính và câu nghi nhiễu nhãn có độ tự tin $\ge 0{,}98$ của PhoBERT). Nhóm nhiễu nhãn cho thấy trần hiệu năng thực tế trên VSFC thấp hơn 100\%.
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{lLlll}
+\toprule
+Loại & Câu ví dụ (UIT-VSFC test) & Nhãn thật & Dự đoán & Nhận xét \\
+\midrule
+\textbf{Tốt} (ngữ cảnh) & \textit{thi cuối kỳ đến và chúng em chưa học được hết môn mạng , không có buổi ôn tập , không có đề cương .} & Tiêu cực & PhoBERT: \textbf{Tiêu cực} (TF-IDF, BiLSTM sai) & Hiểu ngữ cảnh phủ định dài \\
+\textbf{Tốt} (ngữ cảnh) & \textit{không có , giáo viên dạy rất ổn !} & Tích cực & PhoBERT: \textbf{Tích cực} (TF-IDF, BiLSTM sai) & Không bị lừa bởi ``không có'' \\
+\textbf{Xấu} (hai vế) & \textit{vui tính , tận tình chỉ dạy , nhưng nhiều nội dung giảng chưa kỹ và khó hiểu .} & Tích cực & PhoBERT: Tiêu cực & Hai vế khen--chê, nhãn gốc theo vế trước \\
+\textbf{Xấu} (hai vế) & \textit{bài tập thầy đưa ra cho lớp hơi khó , nhưng quá đó giúp chúng em rèn luyện tư duy thuật toán .} & Tiêu cực & PhoBERT: Tích cực & Nhãn gốc theo vế trước, mô hình theo vế sau \\
+\textbf{Xấu} (Trung tính) & \textit{dạy kỹ các phần quan trọng .} & Trung tính & Cả 3 mô hình: Tích cực & Mô tả trung lập nhưng chứa từ khen \\
+\textbf{Nhiễu nhãn} & \textit{dạy dễ hiểu , không bị rối .} & Tiêu cực & PhoBERT: Tích cực ($\ge 0{,}98$) & Nghi ngờ gán sai nhãn gốc \\
+\textbf{Nhiễu nhãn} & \textit{cách dạy của thầy rất có vấn đề .} & Tích cực & PhoBERT: Tiêu cực ($\ge 0{,}98$) & Nghi ngờ gán sai nhãn gốc \\
+\bottomrule
+\end{tabularx}
+\caption{Đối chiếu định tính các ví dụ đầu ra tốt (đúng), đầu ra xấu (sai) và các ca nghi nhiễu nhãn trên tập kiểm thử.}
+\label{tab:qualitative}
+\end{table*}
+
+\paragraph{Mỉa mai, teencode, không dấu.}
+Khi lọc ứng viên bằng luật heuristic (\nolinkurl{error_analysis.py}), tập kiểm thử UIT-VSFC chỉ có 4 câu có dấu hiệu mỉa mai, 3 câu teencode và 2 câu không dấu -- quá ít để rút ra kết luận thống kê do văn phong khảo sát sinh viên khá trang trọng. Vì vậy, tác động của văn bản không dấu được đánh giá định lượng qua thiết lập nhân tạo ở Ablation 2, còn câu mỉa mai (ví dụ \textit{``Hay thật đấy, đăng ký môn mà web sập cả ngày.''}) được kiểm thử trực tiếp trên demo.
+
+% ============================================================================
+\section{Demo ứng dụng}
+\label{sec:demo}
+
+Ứng dụng demo web xây dựng bằng Gradio (\texttt{app.py}) gồm hai tab: (1) \textbf{Phân loại cảm xúc} trả về xác suất 3 lớp từ PhoBERT; (2) \textbf{Theo chủ đề (ABSA)} trả về cặp (chủ đề, cảm xúc) và độ tin cậy. Văn bản người dùng nhập được tiền xử lý qua đúng hàm \nolinkurl{clean_word_keep_punct} dùng lúc huấn luyện. Demo sử dụng đúng checkpoint báo cáo (PhoBERT seed 42: Macro-F1 83,00; ABSA: pair-F1 83,13), đồng thời công bố trọng số dạng \texttt{safetensors} tại HuggingFace Hub (\url{https://huggingface.co/HQH56/phobert-base-v2-vsfc}) với xác suất dự đoán trùng khớp checkpoint gốc. Khi trình bày, nhóm chạy \texttt{python app.py --share} để tạo đường dẫn công khai tạm thời cho giảng viên trải nghiệm trực tiếp (minh họa giao diện ở Hình~\ref{fig:demo}, chi tiết câu thử ở Phụ lục~\ref{app:demo}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/demo_gradio_sentiment.png}\hfill
+\includegraphics[width=0.48\textwidth]{figures/demo_gradio_absa.png}
+\caption{Giao diện demo Gradio: Tab Phân loại cảm xúc 3 lớp (trái) và Tab Theo chủ đề ABSA (phải).}
+\label{fig:demo}
+\end{figure*}
+
+% ============================================================================
+\section{Kết luận}
+\label{sec:conclusion}
+
+Trên tập UIT-VSFC, PhoBERT-base-v2 vượt rõ hai mô hình cơ sở (Macro-F1 83,94 $\pm$ 1,10 so với 75,08 $\pm$ 0,59 của BiLSTM và 72,29 của TF-IDF), chủ yếu nhờ phân biệt tốt hơn lớp Trung tính và câu hai vế. Tách từ gần như không ảnh hưởng tới cả ba mô hình trên dữ liệu ngắn, hẹp miền này ($|\Delta\text{F1}| < 0{,}6$ điểm). Ngược lại, văn bản không dấu làm PhoBERT giảm mạnh ($-5{,}44$ điểm), cho thấy khi triển khai trên dữ liệu mạng xã hội cần bước khôi phục dấu hoặc tinh chỉnh bổ sung. Mở rộng ABSA đa nhiệm đạt Pair-F1 83,13 và Accuracy chủ đề 87,87, chỉ đánh đổi khoảng 1,8 điểm Macro-F1 cảm xúc.
+
+\paragraph{Hướng phát triển.}
+Trong tương lai, nhóm dự kiến: (i) thay PyVi bằng RDRSegmenter (VnCoreNLP) đúng chuẩn tiền huấn luyện của PhoBERT; (ii) cải thiện lớp Trung tính bằng focal loss hoặc tăng cường dữ liệu có kiểm soát; (iii) rà soát nhiễu nhãn trên tập huấn luyện và kiểm định; (iv) huấn luyện trộn văn bản có dấu và không dấu; (v) thực nghiệm chế độ ABSA đa khía cạnh trên bộ UIT-ViSFD.
+
+% ============================================================================
+% CÁC MỤC BẮT BUỘC SAU KẾT LUẬN (KHÔNG TÍNH VÀO GIỚI HẠN 8 TRANG CHÍNH)
+% ============================================================================
+\section*{Hạn chế (Limitations)}
+
+\begin{itemize}
+  \item \textbf{Giới hạn về dữ liệu:} Tập kiểm định chỉ có 73 câu Trung tính nên tiêu chí dừng sớm theo Macro-F1 kiểm định dao động mạnh; tồn tại một tỉ lệ nhiễu nhãn ở dữ liệu gốc (Bảng~\ref{tab:qualitative}); tập kiểm thử hầu như không có teencode\slash mỉa mai tự nhiên nên chưa làm ablation teencode; ngoài ra UIT-VSFC chỉ có 1 chủ đề\slash câu nên chế độ ABSA đa khía cạnh (UIT-ViSFD) mới dừng ở mức cài đặt mã nguồn.
+  \item \textbf{Giới hạn về phương pháp:} Nhóm dùng PyVi thay vì RDRSegmenter cho PhoBERT và chưa chuẩn hóa vị trí dấu thanh cho PhoW2V; chưa thực hiện tìm kiếm siêu tham số có hệ thống mà dùng cấu hình chuẩn phổ biến.
+  \item \textbf{Giới hạn về cách đánh giá:} Các lượt ablation của PhoBERT mới chạy 1 seed do giới hạn GPU, trong khi 3 seed của mô hình chính dao động tới 2,2 điểm Macro-F1; thiết lập không dấu ở Ablation 2 là dữ liệu bỏ dấu nhân tạo chứ chưa đo trên bình luận mạng xã hội thật.
+\end{itemize}
+
+\section*{Đóng góp của thành viên}
+
+\noindent{\footnotesize\setlength{\tabcolsep}{3.5pt}%
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.45cm}Lc}
+\toprule
+Thành viên & Công việc phụ trách & Tỉ lệ \\
+\midrule
+\textbf{Nguyễn Tiến Dũng}\newline(TV1 -- 24022301) & Pipeline tiền xử lý (\texttt{cleaner.py}, từ điển teencode\slash emoji), xuất dữ liệu chuẩn, EDA; TF-IDF + LR; Ablation 2 & 33,3\% \\
+\textbf{Hoàng Quốc Hùng}\newline(TV2 -- 24022343) & Xây từ điển và nạp PhoW2V; cài đặt BiLSTM (masking, attention và các cách gộp); Ablation 1 trên cả ba mô hình; CLI \texttt{train.py}\slash\texttt{evaluate.py} & 33,3\% \\
+\textbf{Nguyễn Duy Hưng}\newline(TV3 -- 24022349) & Tinh chỉnh PhoBERT; mở rộng ABSA đa nhiệm; phân tích lỗi; demo Gradio & 33,3\% \\
+\bottomrule
+\end{tabularx}\par}
+
+\section*{Khai báo sử dụng công cụ AI}
+
+Trong quá trình thực hiện bài tập lớn, nhóm có sử dụng các công cụ AI gồm \textbf{Gemini}, \textbf{Claude} và \textbf{ChatGPT} để hỗ trợ: (i) gợi ý cấu trúc mã nguồn, refactor chú thích và gỡ lỗi cú pháp\slash môi trường; (ii) hỗ trợ chuyển đổi và trình bày báo cáo sang định dạng LaTeX chuẩn ACL. Toàn bộ thiết kế thí nghiệm, chạy huấn luyện, đối chiếu số liệu từ log, phân tích lỗi thủ công và kiểm thử demo đều do các thành viên tự thực hiện, kiểm tra lại từng dòng mã và chịu trách nhiệm hoàn toàn khi vấn đáp.
+
+% acl.sty tự đặt \bibliographystyle{acl_natbib}
+\bibliography{references}
+
+% ============================================================================
+% PHỤ LỤC (KHÔNG TÍNH VÀO GIỚI HẠN 8 TRANG CHÍNH)
+% ============================================================================
+\appendix
+
+\section{Hướng dẫn tái lập kết quả}
+\label{app:reproduce}
+
+Toàn bộ kết quả trong báo cáo có thể tái lập từ thư mục gốc của kho GitHub (yêu cầu \texttt{hf auth login} trước khi tải \nolinkurl{vinai/phobert-base-v2}):
+
+\begin{Verbatim}[fontsize=\scriptsize,frame=single]
+pip install -r requirements.txt
+python data/prepare_dataset.py
+python train.py --model lr --text-mode word
+python train.py --model bilstm --seeds 42 43 44
+python train.py --model bilstm \
+  --text-col clean_syllable --tag syllable \
+  --seeds 42 43 44
+python train.py --model bilstm \
+  --text-col clean_no_accent --tag noaccent \
+  --seeds 42 43 44
+python train.py --model bilstm \
+  --freeze-embeddings --tag frozen \
+  --seeds 42 43 44
+python train.py --model bilstm \
+  --no-pretrained --tag random --seeds 42 43 44
+python train.py --model phobert --seeds 42 43 44
+python -m src.models.absa_model
+python evaluate.py --latex --all
+python app.py --share
+\end{Verbatim}
+
+\noindent\footnotesize Kết quả từng lượt chạy được lưu tại \texttt{logs/\allowbreak <tên>\_\allowbreak metrics.json} và dự đoán trên tập kiểm thử lưu tại \texttt{logs/\allowbreak <tên>\_\allowbreak test\_\allowbreak preds.csv}.
+
+\section{Câu thử gợi ý cho Demo Gradio}
+\label{app:demo}
+
+Bảng~\ref{tab:demo-examples} liệt kê các câu thử minh họa ưu và nhược điểm của hệ thống khi trình bày demo trực tiếp.
+
+\begin{table}[ht!]
+\centering
+\footnotesize
+\begin{tabularx}{\linewidth}{LL}
+\toprule
+Câu thử & Mục đích minh họa \\
+\midrule
+Giảng viên dạy rất dễ hiểu và nhiệt tình. & Tích cực điển hình \\
+Phòng học nóng quá, quạt thì hỏng hết. & Tiêu cực, chủ đề \textit{facility} \\
+Hay thật đấy, đăng ký môn mà web sập cả ngày. & Mỉa mai (đoán đúng Tiêu cực) \\
+thay day rat de hieu va nhiet tinh & Văn bản không dấu \\
+Bài giảng bình thường, không có gì đặc biệt. & Trung tính (đoán sai thành Tiêu cực) \\
+Cô dạy ok, slide đầy đủ nhưng phòng máy hay bị lỗi :( & Hai chủ đề (ABSA chỉ trả 1 chủ đề) \\
+\bottomrule
+\end{tabularx}
+\caption{Các câu thử gợi ý cho giao diện demo Gradio.}
+\label{tab:demo-examples}
+\end{table}
+
+\end{document}
