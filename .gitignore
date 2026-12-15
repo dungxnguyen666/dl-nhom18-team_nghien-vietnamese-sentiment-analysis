@@ -8,6 +8,7 @@ ENV/
 .ipynb_checkpoints/
 data/raw/
 data/processed/
+data/processed_absa/
 data/embeddings/*
 !data/embeddings/.gitkeep
 models/checkpoints/*

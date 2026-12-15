@@ -127,17 +127,63 @@ def vsfc_to_aspect_matrix(topic_ids, sentiment, n_topics):
     return y
 
 
-def decode_single(probs):
+def decode_single(probs, detect_probs=None):
     """probs (n, N, 4) -> ma trận (n, N) có đúng một phần tử khác 0 mỗi hàng.
 
-    Chủ đề = khía cạnh có xác suất 'có nhắc tới' (1 - p_None) lớn nhất; cảm xúc = lớp lớn nhất trong 3 lớp còn lại.
+    Chủ đề = khía cạnh có xác suất 'có nhắc tới' lớn nhất; cảm xúc = lớp lớn nhất trong 3 lớp còn lại.
     """
     probs = np.asarray(probs)
-    topic = (1.0 - probs[:, :, 0]).argmax(1)
+    exist = 1.0 - probs[:, :, 0]
+    if detect_probs is not None:
+        exist = 0.5 * exist + 0.5 * np.asarray(detect_probs)
+    topic = exist.argmax(1)
     sent = probs[np.arange(len(probs)), topic, 1:].argmax(1) + 1
     out = np.zeros(probs.shape[:2], dtype=np.int64)
     out[np.arange(len(probs)), topic] = sent
     return out
+
+
+def decode_multi(probs, detect_probs=None, threshold=0.5, fallback_single=True, min_fallback=0.25):
+    """Giải mã đa khía cạnh: kích hoạt mọi khía cạnh có xác suất tồn tại >= threshold.
+
+    - probs: (n, N, 4) xác suất 4 trạng thái (None, Neg, Neu, Pos).
+    - detect_probs: (n, N) xác suất từ đầu Aspect Detection (nếu có); kết hợp trung bình với (1 - p_None).
+    - fallback_single: nếu không khía cạnh nào >= threshold, chọn khía cạnh cao nhất (nếu >= min_fallback).
+    """
+    probs = np.asarray(probs)
+    exist = 1.0 - probs[:, :, 0]
+    if detect_probs is not None:
+        exist = 0.5 * exist + 0.5 * np.asarray(detect_probs)
+    sent = probs[:, :, 1:].argmax(-1) + 1
+    active = exist >= threshold
+    if fallback_single:
+        empty = ~active.any(axis=1)
+        if empty.any():
+            best_j = exist[empty].argmax(axis=1)
+            best_p = exist[empty, best_j]
+            rows = np.where(empty)[0]
+            keep = best_p >= min_fallback
+            active[rows[keep], best_j[keep]] = True
+    return np.where(active, sent, 0).astype(np.int64)
+
+
+def top_attended_tokens(tokens, weights, top_k=3, skip_tokens=None):
+    """Trích top_k từ có trọng số attention cao nhất (gộp BPE '@@', bỏ token đặc biệt và dấu câu)."""
+    skip = set(skip_tokens or ("<s>", "</s>", "<pad>", "<unk>", ".", ",", "!", "?", ";", ":", "-", "..."))
+    merged, cur_tok, cur_w = [], "", 0.0
+    for tok, w in zip(tokens, weights):
+        w = float(w)
+        if tok.endswith("@@"):
+            cur_tok += tok[:-2]
+            cur_w += w
+        else:
+            full = cur_tok + tok
+            total_w = cur_w + w
+            cur_tok, cur_w = "", 0.0
+            if full not in skip and any(ch.isalnum() for ch in full):
+                merged.append((full.replace("_", " "), total_w))
+    merged.sort(key=lambda x: x[1], reverse=True)
+    return merged[:top_k]
 
 
 def topic_metrics(y_true, y_pred):
