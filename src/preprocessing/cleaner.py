@@ -25,7 +25,10 @@ def _load_json_dict(filename: str, fallback: Dict[str, str]) -> Dict[str, str]:
 class VietnameseTextCleaner:
     """Tiền xử lý văn bản tiếng Việt: Unicode NFC, bỏ URL/HTML, emoji, teencode, tách từ PyVi.
 
-    Từ điển teencode/emoji tra không phân biệt hoa thường. keep_punctuation=True dùng cho
+    Mặc định (`use_json_dicts=True`) nạp từ điển teencode `data/teencode_dict.json` được lọc
+    đơn nghĩa (1-to-1) từ bộ ngữ liệu chuẩn hóa ViLexNorm (Nguyen et al., EACL 2024) kết hợp
+    giải nhập nhằng miền đại học (`data/build_teencode_dict.py`). Nếu tắt hoặc thiếu file JSON,
+    hệ thống lùi về `DEFAULT_TEENCODE_DICT` (35 mục cốt lõi). `keep_punctuation=True` dùng cho
     PhoBERT, False cho TF-IDF và BiLSTM.
     """
 
@@ -51,7 +54,7 @@ class VietnameseTextCleaner:
 
     def __init__(self, teencode_dict=None, emoji_dict=None, use_word_segmentation=True,
                 lowercase=True, normalize_teencode=True, normalize_emoji=True,
-                keep_punctuation=False, use_json_dicts=False):
+                keep_punctuation=False, use_json_dicts=True):
         if use_word_segmentation and ViTokenizer is None:
             raise ImportError("Cần cài pyvi (pip install pyvi) hoặc đặt use_word_segmentation=False.")
 
