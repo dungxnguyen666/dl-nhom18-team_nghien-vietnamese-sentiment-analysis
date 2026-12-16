@@ -6,6 +6,7 @@
     "n_control": 4,
     "sources": {
       "lr": "models/checkpoints/baseline_tfidf_word.pkl",
+      "bilstm": "models/checkpoints/bilstm.pt",
       "phobert": "hf://HQH56/phobert-base-v2-vsfc"
     }
   },
@@ -16,6 +17,13 @@
       "acc_control": 0.5,
       "correct_sarcasm": 12,
       "correct_control": 2
+    },
+    "bilstm": {
+      "acc_all": 0.55,
+      "acc_sarcasm_only": 0.625,
+      "acc_control": 0.25,
+      "correct_sarcasm": 10,
+      "correct_control": 1
     },
     "phobert": {
       "acc_all": 0.6,
