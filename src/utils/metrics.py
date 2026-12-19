@@ -1,27 +1,18 @@
 import os
 from typing import Dict, List, Union
 import numpy as np
-import pandas as pd
-from sklearn.metrics import (
-    accuracy_score,
-    classification_report,
-    f1_score,
-    precision_score,
-    recall_score,
-)
+from sklearn.metrics import classification_report
+
+from src.utils.sentiment_utils import cls_metrics, preds_dataframe
 
 
 def compute_metrics(
     y_true: Union[List[int], np.ndarray],
     y_pred: Union[List[int], np.ndarray],
 ) -> Dict[str, float]:
-    """Accuracy, Macro-Precision, Macro-Recall, Macro-F1."""
-    return {
-        "accuracy": float(accuracy_score(y_true, y_pred)),
-        "macro_precision": float(precision_score(y_true, y_pred, average="macro", zero_division=0)),
-        "macro_recall": float(recall_score(y_true, y_pred, average="macro", zero_division=0)),
-        "macro_f1": float(f1_score(y_true, y_pred, average="macro", zero_division=0)),
-    }
+    """Accuracy, Macro-Precision, Macro-Recall, Macro-F1 (gọi lại cls_metrics dùng chung)."""
+    m = cls_metrics(y_true, y_pred)
+    return {k: m[k] for k in ("accuracy", "macro_precision", "macro_recall", "macro_f1")}
 
 
 def print_evaluation_report(
@@ -49,19 +40,10 @@ def export_test_predictions(
     output_path: str,
 ) -> None:
     """Cột: sentence, clean_sentence, true_label, pred_label, prob_neg, prob_neu, prob_pos, is_correct."""
-    os.makedirs(os.path.dirname(output_path), exist_ok=True)
-
-    df = pd.DataFrame({
-        "sentence": sentences,
-        "clean_sentence": clean_sentences,
-        "true_label": true_labels,
-        "pred_label": pred_labels,
-        "prob_neg": probabilities[:, 0],
-        "prob_neu": probabilities[:, 1],
-        "prob_pos": probabilities[:, 2],
-        "is_correct": np.array(true_labels) == np.array(pred_labels),
-    })
-
+    os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
+    df = preds_dataframe(sentences, clean_sentences, true_labels, probabilities)
+    df["pred_label"] = np.asarray(pred_labels).astype(int)
+    df["is_correct"] = np.asarray(true_labels).astype(int) == df["pred_label"]
     df.to_csv(output_path, index=False, encoding="utf-8-sig")
     print(f"Đã lưu {output_path} ({len(df)} dòng)")
 

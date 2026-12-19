@@ -142,7 +142,7 @@ def make_eval_fn(device):
     def eval_fn(model, loader):
         probs, y = predict_probs(model, loader, device)
         m = cls_metrics(y, probs.argmax(1))
-        m["val_nll"] = float(-np.log(probs[np.arange(len(y)), y] + 1e-12).mean())
+        m["nll"] = float(-np.log(probs[np.arange(len(y)), y] + 1e-12).mean())
         return m
     return eval_fn
 
@@ -164,7 +164,7 @@ def fit(model, train_dl, val_dl, loss_fn, eval_fn, cfg, ckpt_path, run=None):
     total = len(train_dl) * cfg["epochs"]
     sched = get_linear_schedule_with_warmup(opt, int(cfg["warmup_ratio"] * total), total)
     use_amp = bool(cfg["fp16"]) and device.type == "cuda"
-    scaler = torch.cuda.amp.GradScaler(enabled=use_amp)
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
     best, best_epoch, bad, best_metrics, history = -1.0, 0, 0, {}, []
     Path(ckpt_path).parent.mkdir(parents=True, exist_ok=True)
@@ -180,9 +180,11 @@ def fit(model, train_dl, val_dl, loss_fn, eval_fn, cfg, ckpt_path, run=None):
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
             nn.utils.clip_grad_norm_(model.parameters(), cfg["max_grad_norm"])
+            scale_before = scaler.get_scale()
             scaler.step(opt)
             scaler.update()
-            sched.step()
+            if scaler.get_scale() >= scale_before:
+                sched.step()
             run_loss += loss.item()
         metrics = eval_fn(model, val_dl)
         row = {"epoch": epoch, "train_loss": run_loss / len(train_dl), "lr": sched.get_last_lr()[0],
@@ -210,8 +212,70 @@ def fit(model, train_dl, val_dl, loss_fn, eval_fn, cfg, ckpt_path, run=None):
 def init_wandb(cfg, name):
     if not cfg["wandb"]:
         return None
-    import wandb
-    return wandb.init(project=cfg["wandb_project"], name=name, config=cfg)
+    from src.utils.logger import WandbLogger
+
+    wb = WandbLogger(project=cfg["wandb_project"], run_name=name, config=cfg, enabled=True)
+    return wb if wb.enabled else None
+
+
+class HubPhoBERT(nn.Module):
+    """Dựng lại kiến trúc PhoBERT / PhoBERTABSA từ HuggingFace Hub export (safetensors + heads.json)."""
+
+    def __init__(self, config, n_outputs, dropout=0.1, reshape_shape=None):
+        super().__init__()
+        self.encoder = AutoModel.from_config(config)
+        self.dropout = nn.Dropout(dropout)
+        self.head = nn.Linear(config.hidden_size, n_outputs)
+        self.reshape_shape = reshape_shape
+
+    def forward(self, input_ids, attention_mask):
+        feat = self.encoder(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state[:, 0]
+        logits = self.head(self.dropout(feat))
+        if self.reshape_shape is not None:
+            logits = logits.view(-1, *self.reshape_shape)
+        return logits
+
+
+def load_from_hub(hub_repo, device, need_phobert=True, need_absa=False):
+    """Tải và dựng PhoBERT / ABSA từ repo HuggingFace Hub công khai (fallback local_files_only khi mất mạng)."""
+    from huggingface_hub import snapshot_download
+    from safetensors.torch import load_file
+    from transformers import AutoConfig
+
+    try:
+        hub_dir = Path(snapshot_download(repo_id=hub_repo))
+    except Exception:
+        hub_dir = Path(snapshot_download(repo_id=hub_repo, local_files_only=True))
+
+    heads = json.loads((hub_dir / "heads.json").read_text(encoding="utf-8"))
+    config = AutoConfig.from_pretrained(hub_dir)
+    tok = AutoTokenizer.from_pretrained(hub_dir)
+
+    loaded = {}
+    if need_phobert and (hub_dir / "sentiment.safetensors").exists() and "sentiment" in heads:
+        scfg = dict(heads["sentiment"])
+        model = HubPhoBERT(
+            config=config,
+            n_outputs=int(scfg.get("n_outputs", 3)),
+            dropout=float(scfg.get("dropout", 0.1)),
+        )
+        model.load_state_dict(load_file(str(hub_dir / "sentiment.safetensors"), device="cpu"), strict=True)
+        loaded["phobert"] = (model.to(device).eval(), tok, scfg)
+
+    if need_absa and (hub_dir / "absa.safetensors").exists() and "absa" in heads:
+        acfg = dict(heads["absa"])
+        aspects = list(acfg["aspects"])
+        n_states = int(acfg.get("n_states", 4))
+        a_model = HubPhoBERT(
+            config=config,
+            n_outputs=int(acfg.get("n_outputs", len(aspects) * n_states)),
+            dropout=float(acfg.get("dropout", 0.1)),
+            reshape_shape=(len(aspects), n_states),
+        )
+        a_model.load_state_dict(load_file(str(hub_dir / "absa.safetensors"), device="cpu"), strict=True)
+        loaded["absa"] = (a_model.to(device).eval(), tok, acfg)
+
+    return loaded
 
 
 def run(cfg):
@@ -235,7 +299,7 @@ def run(cfg):
     model = PhoBERTClassifier(cfg["model_name"], 3, cfg["dropout"]).to(device)
     wb = init_wandb(cfg, name)
     ckpt = Path(cfg["ckpt_dir"]) / f"{name}.pt"
-    best_epoch, val_metrics, _ = fit(model, train_dl, val_dl, loss_fn, make_eval_fn(device), cfg, ckpt, wb)
+    best_epoch, val_metrics, history = fit(model, train_dl, val_dl, loss_fn, make_eval_fn(device), cfg, ckpt, wb)
 
     # Đánh giá trên Test bằng trọng số tốt nhất theo Val
     model.load_state_dict(torch.load(ckpt, map_location=device, weights_only=False)["state_dict"])
@@ -248,8 +312,10 @@ def run(cfg):
     raw = test[cfg["raw_col"]] if cfg["raw_col"] in test else test[tc]
     preds_dataframe(raw, test[tc], y, probs).to_csv(log_dir / f"{name}_test_preds.csv", index=False,
                                                     encoding="utf-8-sig")
-    result = {"name": name, "best_epoch": best_epoch, "val": val_metrics, "test": test_metrics, "cfg": cfg}
-    (log_dir / f"{name}_metrics.json").write_text(json.dumps(result, indent=1, ensure_ascii=False))
+    result = {"name": name, "best_epoch": best_epoch, "val": val_metrics, "test": test_metrics,
+              "history": history, "cfg": cfg}
+    (log_dir / f"{name}_metrics.json").write_text(json.dumps(result, indent=1, ensure_ascii=False),
+                                                  encoding="utf-8")
     if wb is not None:
         wb.summary.update({f"test_{k}": v for k, v in test_metrics.items()})
         wb.finish()

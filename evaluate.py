@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import f1_score
 
-from src.utils.sentiment_utils import cls_metrics
+from src.utils.sentiment_utils import cls_metrics, preds_dataframe
 
 METRICS = ["accuracy", "macro_precision", "macro_recall", "macro_f1"]
 CLASS_F1 = ["f1_neg", "f1_neu", "f1_pos"]
@@ -81,7 +81,7 @@ def collect_runs(log_dir="logs"):
             continue
         test = json.loads(Path(f).read_text(encoding="utf-8")).get("test")
         if isinstance(test, dict) and all(k in test for k in METRICS):
-            runs[name] = {k: float(test[k]) for k in METRICS}
+            runs[name] = {k: float(test[k]) for k in METRICS + CLASS_F1 if k in test}
     rows = []
     for name, m in runs.items():
         base, seed = split_seed(name, seed_from_json(log_dir, name))
@@ -98,6 +98,7 @@ def aggregate(df):
     cols = [c for c in METRICS + CLASS_F1 if c in df]
     g = df.groupby("base")[cols]
     out = g.mean().add_suffix("_mean").join(g.std(ddof=1).fillna(0.0).add_suffix("_std"))
+    out = out.join(g.count().add_suffix("_n"))
     out["n_seeds"] = df.groupby("base").size()
     return out
 
@@ -105,7 +106,10 @@ def aggregate(df):
 def fmt(agg, base, metric, pct=True):
     if base not in agg.index or pd.isna(agg.loc[base].get(f"{metric}_mean", np.nan)):
         return "–"
-    mean, std, n = agg.loc[base, f"{metric}_mean"], agg.loc[base, f"{metric}_std"], agg.loc[base, "n_seeds"]
+    mean = agg.loc[base, f"{metric}_mean"]
+    std = agg.loc[base, f"{metric}_std"]
+    n_col = f"{metric}_n"
+    n = agg.loc[base, n_col] if n_col in agg.columns else agg.loc[base, "n_seeds"]
     k = 100 if pct else 1
     return f"{mean * k:.2f} ± {std * k:.2f}" if n > 1 else f"{mean * k:.2f}"
 
@@ -149,12 +153,106 @@ def to_latex(df, caption, label):
     return "\n".join(lines).replace("Δ", r"$\Delta$").replace("#", r"\#").replace("(%)", r"(\%)")
 
 
+def export_test_preds(
+    test_csv="data/processed/test.csv",
+    log_dir="logs",
+    bilstm_ckpt="models/checkpoints/bilstm.pt",
+    phobert_ckpt="models/checkpoints/phobert.pt",
+    hub_repo="HQH56/phobert-base-v2-vsfc",
+    batch_size=64,
+):
+    """Tái tạo logs/bilstm_test_preds.csv và logs/phobert_test_preds.csv từ checkpoint có sẵn.
+
+    Không ghi đè bất kỳ file *_metrics.json nào.
+    """
+    from src.models.bilstm import load_for_inference as load_bilstm, predict_texts as predict_bilstm
+    from src.models.phobert import (
+        get_device,
+        load_for_inference as load_phobert,
+        load_from_hub,
+        predict_texts as predict_phobert,
+    )
+
+    test_path = Path(test_csv)
+    if not test_path.exists():
+        raise FileNotFoundError(f"Không tìm thấy '{test_path.as_posix()}'. Hãy chạy data/prepare_dataset.py trước.")
+
+    df = pd.read_csv(test_path)
+    y_true = df["label"].astype(int).to_numpy()
+    raw_texts = df["raw_text"].fillna("").astype(str).tolist()
+    device = get_device()
+    out_dir = Path(log_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. BiLSTM
+    b_path = Path(bilstm_ckpt)
+    if b_path.exists() and b_path.with_suffix(".vocab.json").exists():
+        b_model, b_vocab, b_cfg = load_bilstm(str(b_path), device)
+        b_col = b_cfg.get("text_col", "clean_word_nopunct")
+        b_texts = df[b_col].fillna("").astype(str).tolist()
+        max_len = int(b_cfg.get("max_length", 100))
+        chunks = [
+            predict_bilstm(b_model, b_vocab, b_texts[i : i + batch_size], device, max_len)
+            for i in range(0, len(b_texts), batch_size)
+        ]
+        b_probs = np.vstack(chunks)
+        out_b = out_dir / "bilstm_test_preds.csv"
+        preds_dataframe(raw_texts, b_texts, y_true, b_probs).to_csv(out_b, index=False, encoding="utf-8-sig")
+        bm = cls_metrics(y_true, b_probs.argmax(1))
+        print(f"Đã xuất {out_b.as_posix()} | acc={bm['accuracy']:.4f} macro-F1={bm['macro_f1']:.4f} f1_neu={bm['f1_neu']:.4f}")
+    else:
+        print(f"[Bỏ qua] Không thấy BiLSTM checkpoint tại '{b_path.as_posix()}' (+ .vocab.json).")
+
+    # 2. PhoBERT (ưu tiên local .pt, fallback Hub)
+    p_pack = None
+    p_path = Path(phobert_ckpt)
+    if p_path.exists():
+        p_pack = load_phobert(str(p_path), device)
+    elif hub_repo:
+        loaded = load_from_hub(hub_repo, device, need_phobert=True, need_absa=False)
+        p_pack = loaded.get("phobert")
+
+    if p_pack is not None:
+        p_model, p_tok, p_cfg = p_pack
+        p_col = p_cfg.get("text_col", "clean_word_keep_punct")
+        p_texts = df[p_col].fillna("").astype(str).tolist()
+        max_len = int(p_cfg.get("max_length", 128))
+        chunks = [
+            predict_phobert(p_model, p_tok, p_texts[i : i + batch_size], device, max_len)
+            for i in range(0, len(p_texts), batch_size)
+        ]
+        p_probs = np.vstack(chunks)
+        out_p = out_dir / "phobert_test_preds.csv"
+        preds_dataframe(raw_texts, p_texts, y_true, p_probs).to_csv(out_p, index=False, encoding="utf-8-sig")
+        pm = cls_metrics(y_true, p_probs.argmax(1))
+        print(f"Đã xuất {out_p.as_posix()} | acc={pm['accuracy']:.4f} macro-F1={pm['macro_f1']:.4f} f1_neu={pm['f1_neu']:.4f}")
+    else:
+        print(f"[Bỏ qua] Không tìm được PhoBERT checkpoint local ('{p_path.as_posix()}') hoặc Hub ('{hub_repo}').")
+
+
 def main():
     p = argparse.ArgumentParser(description="Build result tables from logs/")
     p.add_argument("--log-dir", default="logs")
     p.add_argument("--latex", action="store_true")
     p.add_argument("--all", action="store_true")
+    p.add_argument("--export-test-preds", action="store_true",
+                   help="Tái tạo logs/{bilstm,phobert}_test_preds.csv từ checkpoint có sẵn trước khi tổng hợp.")
+    p.add_argument("--test-csv", default="data/processed/test.csv")
+    p.add_argument("--bilstm-ckpt", default="models/checkpoints/bilstm.pt")
+    p.add_argument("--phobert-ckpt", default="models/checkpoints/phobert.pt")
+    p.add_argument("--hub-repo", default="HQH56/phobert-base-v2-vsfc", help="Đặt '' để tắt fallback Hub.")
+    p.add_argument("--batch-size", type=int, default=64)
     args = p.parse_args()
+
+    if args.export_test_preds:
+        export_test_preds(
+            test_csv=args.test_csv,
+            log_dir=args.log_dir,
+            bilstm_ckpt=args.bilstm_ckpt,
+            phobert_ckpt=args.phobert_ckpt,
+            hub_repo=args.hub_repo,
+            batch_size=args.batch_size,
+        )
 
     df = collect_runs(args.log_dir)
     if df.empty:

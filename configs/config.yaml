@@ -14,11 +14,10 @@ paths:
   logs_dir: "logs"
 
 preprocessing:
-  normalize_unicode: true
+  normalize_unicode: true # Luôn chuẩn hóa Unicode NFC trong cleaner.py
   normalize_teencode: true
   normalize_emoji: true
-  use_word_segmentation: true  # Ablation 1: true (Word-level) vs false (Syllable-level)
-  remove_diacritics: false     # Ablation 2: true (Không dấu) vs false (Có dấu)
+  # Lưu ý: data/prepare_dataset.py luôn xuất đồng thời cả 4 cột biến thể (nopunct, keep_punct, syllable, no_accent).
 
 models:
   baseline_tfidf:

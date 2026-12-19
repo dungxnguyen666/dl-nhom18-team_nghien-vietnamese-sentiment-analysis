@@ -1,37 +1,48 @@
 import argparse
 import os
 import sys
+from pathlib import Path
 import pandas as pd
+import yaml
 from tqdm import tqdm
 
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if _ROOT not in sys.path:
+    sys.path.append(_ROOT)
+from data.download_data import load_vsfc
 from src.preprocessing.cleaner import VietnameseTextCleaner
 
 
-def _load_vsfc_from_hf():
-    from datasets import load_dataset
-
-    print("Đang tải UIT-VSFC từ HuggingFace (tridm/UIT-VSFC)")
-    # tridm/UIT-VSFC chứa đúng nguyên bản UIT-VSFC dạng Parquet, tương thích datasets >= 3.0
-    try:
-        return load_dataset("tridm/UIT-VSFC")
-    except Exception as e:
-        print(f"Lỗi ({e}), thử uitnlp/vietnamese_students_feedback")
-        return load_dataset("uitnlp/vietnamese_students_feedback", trust_remote_code=True)
+def _load_preproc_flags(config_path: str = "configs/config.yaml") -> dict:
+    defaults = {"normalize_unicode": True, "normalize_teencode": True, "normalize_emoji": True}
+    p = Path(config_path)
+    if p.exists():
+        y = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        sec = y.get("preprocessing", {}) or {}
+        for k in defaults:
+            if k in sec:
+                defaults[k] = bool(sec[k])
+    return defaults
 
 
 def prepare_vsfc_dataset(
     raw_dir: str = "data/raw",
     output_dir: str = "data/processed",
     force: bool = False,
+    config_path: str = "configs/config.yaml",
 ) -> None:
     os.makedirs(raw_dir, exist_ok=True)
     os.makedirs(output_dir, exist_ok=True)
 
-    cleaner_nopunct = VietnameseTextCleaner(lowercase=True, keep_punctuation=False, use_word_segmentation=True)
-    cleaner_keep_punct = VietnameseTextCleaner(lowercase=False, keep_punctuation=True, use_word_segmentation=True)
-    cleaner_syllable = VietnameseTextCleaner(lowercase=True, keep_punctuation=False, use_word_segmentation=False)
-    cleaner_no_accent = VietnameseTextCleaner(lowercase=True, keep_punctuation=False, use_word_segmentation=True)
+    flags = _load_preproc_flags(config_path)
+    common = dict(
+        normalize_teencode=flags["normalize_teencode"],
+        normalize_emoji=flags["normalize_emoji"],
+    )
+    cleaner_nopunct = VietnameseTextCleaner(lowercase=True, keep_punctuation=False, use_word_segmentation=True, **common)
+    cleaner_keep_punct = VietnameseTextCleaner(lowercase=False, keep_punctuation=True, use_word_segmentation=True, **common)
+    cleaner_syllable = VietnameseTextCleaner(lowercase=True, keep_punctuation=False, use_word_segmentation=False, **common)
+    cleaner_no_accent = VietnameseTextCleaner(lowercase=True, keep_punctuation=False, use_word_segmentation=True, **common)
 
     splits = {
         "train": "train.csv",
@@ -46,7 +57,8 @@ def prepare_vsfc_dataset(
         print(f"Đọc dữ liệu thô từ {raw_dir}/ (dùng --force để tải lại từ HuggingFace)")
         raw_dataset = None
     else:
-        raw_dataset = _load_vsfc_from_hf()
+        print("Đang tải UIT-VSFC từ HuggingFace...")
+        raw_dataset = load_vsfc()
 
     label_map = {"negative": 0, "neutral": 1, "positive": 2}
 
@@ -124,6 +136,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Tiền xử lý tập dữ liệu UIT-VSFC thành 6 cột chuẩn")
     parser.add_argument("--raw-dir", default="data/raw")
     parser.add_argument("--output-dir", default="data/processed")
+    parser.add_argument("--config", default="configs/config.yaml")
     parser.add_argument("--force", action="store_true", help="Tải lại từ HuggingFace kể cả khi đã có data/raw/*.csv")
     args = parser.parse_args()
-    prepare_vsfc_dataset(raw_dir=args.raw_dir, output_dir=args.output_dir, force=args.force)
+    prepare_vsfc_dataset(
+        raw_dir=args.raw_dir,
+        output_dir=args.output_dir,
+        force=args.force,
+        config_path=args.config,
+    )
