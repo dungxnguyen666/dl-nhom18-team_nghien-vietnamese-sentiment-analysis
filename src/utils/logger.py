@@ -71,6 +71,15 @@ class WandbLogger:
         if self.enabled and self.run is not None:
             self.wandb.log(metrics, step=step)
 
+    def log(self, metrics: Dict[str, Any], step: Optional[int] = None) -> None:
+        self.log_metrics(metrics, step=step)
+
+    @property
+    def summary(self):
+        if self.enabled and self.run is not None:
+            return self.run.summary
+        return {}
+
     def finish(self) -> None:
         if self.enabled and self.run is not None:
             self.wandb.finish()

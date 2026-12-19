@@ -8,13 +8,10 @@ Nếu máy local chưa có phobert.pt / absa.pt, app tự tải từ repo công 
 `HQH56/phobert-base-v2-vsfc` trên HuggingFace Hub (không cần đăng nhập repo gated).
 """
 import argparse
-import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List
 
 import gradio as gr
-import torch
-from torch import nn
 
 from src.models.absa_model import predict_aspects
 from src.models.baseline_lr import BaselineTFIDFLogisticRegression
@@ -25,6 +22,7 @@ from src.models.bilstm import (
 from src.models.phobert import (
     get_device,
     load_for_inference as load_phobert_for_inference,
+    load_from_hub,
     predict_texts as predict_phobert_texts,
 )
 from src.preprocessing.cleaner import VietnameseTextCleaner, clean_word_keep_punct
@@ -72,78 +70,15 @@ VISFD_EXAMPLES = [
 ]
 
 
-class _HubPhoBERT(nn.Module):
-    """Dựng lại kiến trúc PhoBERT / PhoBERTABSA từ HuggingFace Hub export (safetensors + heads.json)."""
-
-    def __init__(self, config, n_outputs: int, dropout: float = 0.1, reshape_shape: Optional[Tuple[int, ...]] = None):
-        super().__init__()
-        from transformers import AutoModel
-
-        self.encoder = AutoModel.from_config(config)
-        self.dropout = nn.Dropout(dropout)
-        self.head = nn.Linear(config.hidden_size, n_outputs)
-        self.reshape_shape = reshape_shape
-
-    def forward(self, input_ids, attention_mask):
-        feat = self.encoder(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state[:, 0]
-        logits = self.head(self.dropout(feat))
-        if self.reshape_shape is not None:
-            logits = logits.view(-1, *self.reshape_shape)
-        return logits
-
-
 def _build_cleaner_for_col(text_col: str, default_nopunct: VietnameseTextCleaner):
-    """Trả về hàm clean(text) khớp với cột tiền xử lý lúc huấn luyện BiLSTM."""
+    """Trả về hàm clean(text) khớp với cột tiền xử lý lúc huấn luyện (BiLSTM / PhoBERT)."""
     remove_accents = "no_accent" in text_col
     if "syllable" in text_col:
         c = VietnameseTextCleaner(lowercase=True, keep_punctuation=False, use_word_segmentation=False)
         return lambda t: c.clean(t, remove_accents=remove_accents)
     if "keep_punct" in text_col:
-        c = VietnameseTextCleaner(lowercase=False, keep_punctuation=True, use_word_segmentation=True)
-        return lambda t: c.clean(t, remove_accents=remove_accents)
+        return clean_word_keep_punct
     return lambda t: default_nopunct.clean(t, remove_accents=remove_accents)
-
-
-def _load_from_hub(hub_repo: str, device: torch.device, need_phobert: bool, need_absa: bool) -> Dict[str, Any]:
-    """Tải và dựng PhoBERT / ABSA từ repo HuggingFace Hub công khai."""
-    from huggingface_hub import snapshot_download
-    from safetensors.torch import load_file
-    from transformers import AutoConfig, AutoTokenizer
-
-    hub_dir = Path(snapshot_download(repo_id=hub_repo))
-    heads = json.loads((hub_dir / "heads.json").read_text(encoding="utf-8"))
-    config = AutoConfig.from_pretrained(hub_dir)
-    tok = AutoTokenizer.from_pretrained(hub_dir)
-
-    loaded: Dict[str, Any] = {}
-    if need_phobert and (hub_dir / "sentiment.safetensors").exists() and "sentiment" in heads:
-        scfg = dict(heads["sentiment"])
-        model = _HubPhoBERT(
-            config=config,
-            n_outputs=int(scfg.get("n_outputs", 3)),
-            dropout=float(scfg.get("dropout", 0.1)),
-        )
-        state = load_file(str(hub_dir / "sentiment.safetensors"), device="cpu")
-        model.load_state_dict(state, strict=True)
-        model.to(device).eval()
-        loaded["phobert"] = (model, tok, scfg)
-
-    if need_absa and (hub_dir / "absa.safetensors").exists() and "absa" in heads:
-        acfg = dict(heads["absa"])
-        aspects = list(acfg["aspects"])
-        n_states = int(acfg.get("n_states", 4))
-        a_model = _HubPhoBERT(
-            config=config,
-            n_outputs=int(acfg.get("n_outputs", len(aspects) * n_states)),
-            dropout=float(acfg.get("dropout", 0.1)),
-            reshape_shape=(len(aspects), n_states),
-        )
-        state = load_file(str(hub_dir / "absa.safetensors"), device="cpu")
-        a_model.load_state_dict(state, strict=True)
-        a_model.to(device).eval()
-        loaded["absa"] = (a_model, tok, acfg)
-
-    return loaded
 
 
 def load_models(args: argparse.Namespace) -> Dict[str, Any]:
@@ -206,7 +141,7 @@ def load_models(args: argparse.Namespace) -> Dict[str, Any]:
     need_absa = bundle["absa"] is None
     if (need_phobert or need_absa) and args.hub_repo:
         try:
-            hub_loaded = _load_from_hub(args.hub_repo, device, need_phobert=need_phobert, need_absa=need_absa)
+            hub_loaded = load_from_hub(args.hub_repo, device, need_phobert=need_phobert, need_absa=need_absa)
             if "phobert" in hub_loaded:
                 bundle["phobert"] = hub_loaded["phobert"]
                 bundle["status"]["phobert"] = f"HuggingFace Hub (`{args.hub_repo}`)"
@@ -215,6 +150,12 @@ def load_models(args: argparse.Namespace) -> Dict[str, Any]:
                 bundle["status"]["absa"] = f"HuggingFace Hub (`{args.hub_repo}`)"
         except Exception as e:
             print(f"⚠️ Không thể tải checkpoint từ Hub '{args.hub_repo}': {e}")
+
+    if bundle["phobert"] is not None:
+        p_model, p_tok, p_cfg = bundle["phobert"]
+        p_col = p_cfg.get("text_col", "clean_word_keep_punct")
+        bundle["phobert"] = (p_model, p_tok, p_cfg, _build_cleaner_for_col(p_col, cleaner_nopunct))
+        bundle["status"]["phobert"] = f"{bundle['status']['phobert']} — `{p_col}`"
 
     bundle["status"].setdefault("phobert", f"Chưa có checkpoint (`{phobert_path.as_posix()}`)")
     bundle["status"].setdefault("absa", f"Chưa có checkpoint (`{absa_path.as_posix()}`)")
@@ -286,10 +227,14 @@ def build_demo(bundle: Dict[str, Any]) -> gr.Blocks:
 
         # 3. PhoBERT
         probs_phobert = None
+        clean_phobert = clean_keep
+        p_col = "clean_word_keep_punct"
         if phobert_pack is not None:
-            p_model, p_tok, p_cfg = phobert_pack
+            p_model, p_tok, p_cfg, p_cleaner = phobert_pack
+            p_col = p_cfg.get("text_col", "clean_word_keep_punct")
+            clean_phobert = p_cleaner(text)
             probs_phobert = predict_phobert_texts(
-                p_model, p_tok, [clean_keep], device, int(p_cfg.get("max_length", 128))
+                p_model, p_tok, [clean_phobert], device, int(p_cfg.get("max_length", 128))
             )[0]
 
         table_rows = [
@@ -305,6 +250,8 @@ def build_demo(bundle: Dict[str, Any]) -> gr.Blocks:
         )
         if bilstm_pack is not None and clean_bilstm != clean_nopunct:
             preproc_info += f"\n- `BiLSTM input`: `{clean_bilstm or '(rỗng)'}`"
+        if phobert_pack is not None and p_col != "clean_word_keep_punct":
+            preproc_info += f"\n- `PhoBERT input ({p_col})`: `{clean_phobert or '(rỗng)'}`"
 
         return (
             _probs_to_label_dict(probs_lr) if probs_lr is not None else {},

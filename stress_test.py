@@ -277,40 +277,11 @@ def _save_outputs(log_dir: str, prefix: str, payload: Dict[str, Any], df: pd.Dat
     print(f"\nĐã lưu: {out.as_posix()}/{prefix}_{{metrics.json,preds.csv}}")
 
 
-def _load_phobert_from_hub(hub_repo: str, device: Any) -> Tuple[Any, Any, Dict[str, Any]]:
-    """Tải PhoBERT từ HuggingFace Hub (safetensors + heads.json)."""
-    import torch
-    from huggingface_hub import snapshot_download
-    from safetensors.torch import load_file
-    from torch import nn
-    from transformers import AutoConfig, AutoModel, AutoTokenizer
-
-    class _HubPhoBERT(nn.Module):
-        def __init__(self, config: Any, n_out: int, dropout: float = 0.1):
-            super().__init__()
-            self.encoder, self.dropout, self.head = AutoModel.from_config(config), nn.Dropout(dropout), nn.Linear(config.hidden_size, n_out)
-
-        def forward(self, input_ids: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:
-            return self.head(self.dropout(self.encoder(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state[:, 0]))
-
-    try:
-        hub_dir = Path(snapshot_download(repo_id=hub_repo))
-    except Exception:
-        hub_dir = Path(snapshot_download(repo_id=hub_repo, local_files_only=True))
-    heads = json.loads((hub_dir / "heads.json").read_text(encoding="utf-8"))
-    if "sentiment" not in heads or not (hub_dir / "sentiment.safetensors").exists():
-        raise FileNotFoundError(f"Repo '{hub_repo}' không chứa trọng số sentiment.safetensors.")
-    scfg = dict(heads["sentiment"])
-    model = _HubPhoBERT(AutoConfig.from_pretrained(hub_dir), int(scfg.get("n_outputs", 3)), float(scfg.get("dropout", 0.1)))
-    model.load_state_dict(load_file(str(hub_dir / "sentiment.safetensors"), device="cpu"), strict=True)
-    return model.to(device).eval(), AutoTokenizer.from_pretrained(hub_dir), scfg
-
-
 def load_models(args: argparse.Namespace) -> Dict[str, Any]:
     """Nạp các mô hình có sẵn; thiếu checkpoint nào sẽ cảnh báo và bỏ qua."""
     from src.models.baseline_lr import BaselineTFIDFLogisticRegression
     from src.models.bilstm import load_for_inference as load_bilstm
-    from src.models.phobert import get_device, load_for_inference as load_phobert
+    from src.models.phobert import get_device, load_for_inference as load_phobert, load_from_hub
 
     device, models, sources = get_device(), {}, {}
     lr_path, bilstm_path, phobert_path = Path(args.lr_ckpt), Path(args.bilstm_ckpt), Path(args.phobert_ckpt)
@@ -327,7 +298,10 @@ def load_models(args: argparse.Namespace) -> Dict[str, Any]:
         models["phobert"], sources["phobert"] = load_phobert(str(phobert_path), device), phobert_path.as_posix()
     elif args.hub_repo:
         try:
-            models["phobert"], sources["phobert"] = _load_phobert_from_hub(args.hub_repo, device), f"hf://{args.hub_repo}"
+            loaded = load_from_hub(args.hub_repo, device, need_phobert=True, need_absa=False)
+            if "phobert" not in loaded:
+                raise FileNotFoundError(f"Repo '{args.hub_repo}' không chứa trọng số sentiment.safetensors.")
+            models["phobert"], sources["phobert"] = loaded["phobert"], f"hf://{args.hub_repo}"
         except Exception as exc:
             print(f"[Cảnh báo] Bỏ qua PhoBERT: lỗi tải Hub '{args.hub_repo}' ({exc}).")
     if not models:

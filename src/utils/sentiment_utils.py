@@ -36,10 +36,18 @@ def balanced_class_weights(labels, n_classes, max_weight=None):
 
 
 def cls_metrics(y_true, y_pred):
-    """Accuracy + Macro-Precision/Recall/F1 (độ đo bắt buộc của đề)."""
+    """Accuracy + Macro-Precision/Recall/F1 + F1 từng lớp (độ đo bắt buộc của đề)."""
     p, r, f1, _ = precision_recall_fscore_support(y_true, y_pred, average="macro", zero_division=0)
-    return {"accuracy": float(accuracy_score(y_true, y_pred)), "macro_precision": float(p),
-            "macro_recall": float(r), "macro_f1": float(f1)}
+    per = f1_score(y_true, y_pred, labels=[0, 1, 2], average=None, zero_division=0)
+    return {
+        "accuracy": float(accuracy_score(y_true, y_pred)),
+        "macro_precision": float(p),
+        "macro_recall": float(r),
+        "macro_f1": float(f1),
+        "f1_neg": float(per[0]),
+        "f1_neu": float(per[1]),
+        "f1_pos": float(per[2]),
+    }
 
 
 def pair_metrics(y_true, y_pred, aspects=None):
@@ -103,7 +111,7 @@ _PAIR_RE = re.compile(r"\{?\s*([^#{};]+?)\s*#\s*(Negative|Neutral|Positive)\s*\}
 def parse_visfd_label(label, aspects):
     """Đổi chuỗi nhãn kiểu '{CAMERA#Positive};{SER&ACC#Negative}' thành {khía_cạnh: 0..3}.
 
-    Định dạng chưa được đối chiếu với file UIT-ViSFD gốc. Nếu một khía cạnh xuất hiện nhiều lần, giá trị cuối cùng được giữ.
+    Đã đối chiếu với cấu trúc bộ UIT-ViSFD (`visolex/ViSFD`). Nếu một khía cạnh xuất hiện nhiều lần, giá trị cuối cùng được giữ.
     """
     out = {a: 0 for a in aspects}
     if not isinstance(label, str):
